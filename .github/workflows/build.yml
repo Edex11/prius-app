@@ -1,0 +1,88 @@
+name: Build iPhone app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the clean page, check its connection code is unchanged, and test it
+        run: |
+          npm i --no-save puppeteer-core@23
+          CH=$(which google-chrome || which google-chrome-stable)
+          python3 tools/make_clean.py dist/clean/index.html
+          python3 tests/clean_same_engine.py dist/clean/index.html
+          node tests/smoke.mjs dist/clean/index.html "$CH" --clean
+          node tests/smoke.mjs dist/clean/index.html "$CH" --clean --th
+
+  build:
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Use the clean design
+        run: python3 tools/make_clean.py dist/clean/index.html && cp dist/clean/index.html ios/Web/index.html
+
+      - name: No private code in this public build (sync works by logging in to an account)
+        run: printf 'let syncCode = ""\nlet syncCodeOld = ""\n' > ios/Shared/SyncCode.swift
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Build (unsigned — Sideloadly signs it with your Apple ID)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project HybridSystem.xcodeproj -target HybridSystem -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          { grep -q "BUILD SUCCEEDED" build.log && test -d build/Release-iphoneos/HybridSystem.app; } || { echo "---- errors ----"; grep -B2 -A6 "error:" build.log | head -150; exit 1; }
+
+      - name: Make the .ipa
+        run: |
+          cd ios
+          rm -rf Payload && mkdir Payload
+          cp -R build/Release-iphoneos/HybridSystem.app Payload/
+          ls Payload/HybridSystem.app/PlugIns || true
+          # ad-hoc signature carrying the shared app group, so Sideloadly keeps it when it signs with your Apple ID
+          codesign -f -s - --entitlements Widget/HybridLive.entitlements Payload/HybridSystem.app/PlugIns/HybridLive.appex
+          codesign -f -s - --entitlements App/HybridSystem.entitlements Payload/HybridSystem.app
+          codesign -d --entitlements - Payload/HybridSystem.app 2>&1 | tail -5
+          zip -qry HybridSystem.ipa Payload
+          ls -la HybridSystem.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HybridSystem-ipa
+          path: ios/HybridSystem.ipa
+
+      - name: Publish as the "latest" download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete clean-latest --yes --cleanup-tag || true
+          cp ios/HybridSystem.ipa HybridSystem-Clean.ipa
+          cp web-extra/* clean/sw.js dist/clean/ && sed -i "s|./prius-energy.html|./|" dist/clean/manifest.webmanifest && (cd dist/clean && zip -qr ../../prius-clean-website.zip .)
+          gh release create clean-latest HybridSystem-Clean.ipa prius-clean-website.zip --target "$GITHUB_SHA" --title "Hybrid System, clean design" \
+            --notes "Clean design, same connection. Install HybridSystem-Clean.ipa with Sideloadly. Built from ${GITHUB_SHA::7}."
