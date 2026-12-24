@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   test:
@@ -77,12 +78,8 @@ jobs:
           name: HybridSystem-ipa
           path: ios/HybridSystem.ipa
 
-      - name: Publish as the "latest" download
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete clean-latest --yes --cleanup-tag || true
-          cp ios/HybridSystem.ipa HybridSystem-Clean.ipa
-          cp web-extra/* clean/sw.js dist/clean/ && sed -i "s|./prius-energy.html|./|" dist/clean/manifest.webmanifest && (cd dist/clean && zip -qr ../../prius-clean-website.zip .)
-          gh release create clean-latest HybridSystem-Clean.ipa prius-clean-website.zip --target "$GITHUB_SHA" --title "Hybrid System, clean design" \
-            --notes "Clean design, same connection. Install HybridSystem-Clean.ipa with Sideloadly. Built from ${GITHUB_SHA::7}."
+  publish:
+    needs: build
+    uses: ./.github/workflows/publish.yml
+    with:
+      run: ${{ github.run_id }}

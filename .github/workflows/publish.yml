@@ -1,0 +1,36 @@
+name: Publish the download
+# takes the app from a finished build and puts it on the Releases page (no Mac needed)
+on:
+  workflow_call:
+    inputs:
+      run: {type: string, required: true}
+  workflow_dispatch:
+    inputs:
+      run: {type: string, required: true, description: "Number of the build run"}
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: HybridSystem-ipa
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/make_clean.py dist/clean/index.html
+          cp web-extra/* clean/sw.js dist/clean/ && sed -i "s|./prius-energy.html|./|" dist/clean/manifest.webmanifest
+          (cd dist/clean && zip -qr ../../prius-clean-website.zip .)
+          mv HybridSystem.ipa HybridSystem-Clean.ipa
+          gh release delete clean-latest --yes --cleanup-tag || true
+          gh release create clean-latest HybridSystem-Clean.ipa prius-clean-website.zip --target "$GITHUB_SHA" --title "Hybrid System, clean design" \
+            --notes "Install HybridSystem-Clean.ipa with Sideloadly."
