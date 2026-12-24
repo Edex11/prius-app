@@ -31,6 +31,6 @@ jobs:
           cp web-extra/* clean/sw.js dist/clean/ && sed -i "s|./prius-energy.html|./|" dist/clean/manifest.webmanifest
           (cd dist/clean && zip -qr ../../prius-clean-website.zip .)
           mv HybridSystem.ipa HybridSystem-Clean.ipa
-          gh release delete clean-latest --yes --cleanup-tag || true
-          gh release create clean-latest HybridSystem-Clean.ipa prius-clean-website.zip --target "$GITHUB_SHA" --title "Hybrid System, clean design" \
+          gh release delete iphone-app --yes --cleanup-tag || true
+          gh release create iphone-app HybridSystem-Clean.ipa prius-clean-website.zip --target "$GITHUB_SHA" --title "Hybrid System, clean design" \
             --notes "Install HybridSystem-Clean.ipa with Sideloadly."
