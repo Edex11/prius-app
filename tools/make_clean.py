@@ -117,7 +117,7 @@ topv = base64.b64encode(open(f'{C}/prius-top.webp', 'rb').read()).decode()   # s
 css += f'.hm-tg .tv{{background-image:url(data:image/webp;base64,{topv})}}\n'
 css += f'#hdCar::after{{background-image:url(data:image/webp;base64,{front})}}\n'
 css += f'.hm-car .im,.hm-car .wh{{background-image:url(data:image/webp;base64,{car})}}\n'
-for k, cl in (('body', 'body'), ('engine', 'eng'), ('motor', 'mot'), ('battery', 'bat')):   # the X-ray Prius on the HV Monitor, one layer per part
+for k, cl in (('body', 'body'), ('engine', 'eng'), ('motor', 'mot'), ('battery', 'bat'), ('cable', 'cab')):   # the X-ray Prius on the HV Monitor, one layer per part
     b = base64.b64encode(open(f'{C}/hv-{k}.webp', 'rb').read()).decode()
     css += f'.hvx .ly.{cl}{{background-image:url(data:image/webp;base64,{b})}}\n'
 h = h[:i] + css + rd(C + '/clean.css') + h[j:]

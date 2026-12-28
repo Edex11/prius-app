@@ -1,83 +1,59 @@
 
-<!-- ============ HV MONITOR (clean version) ============ -->
-<section id="tab-hv" class="tab">
-  <div class="hvm" id="hvm">
-    <div class="hvm-top">
-      <div class="hvm-tt"><b>PRIUS</b><span>Gen3</span><em>HV MONITOR</em></div>
-      <div class="hvm-tr">
-        <div class="hvm-st"><svg class="ico" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15M5 19l7-7"/></svg><span id="hvmMode">Not connected</span></div>
-        <svg class="ico hvm-sig" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 9a14 14 0 0 1 19 0M5.500 12.300a9.500 9.500 0 0 1 13 0M8.600 15.600a5 5 0 0 1 6.800 0"/><circle cx="12" cy="19" r="1.300"/></svg>
-        <b class="hvm-clk" id="hvmClock"></b>
-      </div>
-    </div>
+<!-- ============ HV MONITOR (clean version) ============
+DESIGN
+APP READ: live hybrid monitor for a Prius owner, glanced at while driving, on a head unit (1280x720, 1024x600) and iPhone.
+dials: EXPRESSION 5  MOTION 3  DENSITY 5
+signature: the X-ray Prius. Everything else is quiet: no boxes, hairlines only.
+colour = meaning: amber engine, blue power out, green charge/battery, yellow watch, red act. Cyan only for the title and selection.
+touch: every reading and every glowing part opens its last 10 minutes. Targets 56px on the head unit.
+offline: N/A (all data comes from the car) -->
+<section id="tab-hv" class="tab"><div class="hvm" id="hvm">
 
-    <!-- state of charge: a thick neon arc -->
-    <div class="hvm-pn hvm-soc">
-      <div class="hvm-g">
-        <svg viewBox="0 0 220 220" aria-hidden="true">
-          <defs>
-            <linearGradient id="hvmArc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#14d46a"/><stop offset=".55" stop-color="#42f59a"/><stop offset="1" stop-color="#c8ff6a"/></linearGradient>
-          </defs>
-          <g id="hvmTicks"></g>
-          <path class="hvm-trk" d="M48.5 171.5A87 87 0 1 1 171.5 171.5"/>
-          <path class="hvm-arc hvm-arcg" d="M48.5 171.5A87 87 0 1 1 171.5 171.5" pathLength="100"/>
-          <path class="hvm-arc" id="hvmArcP" d="M48.5 171.5A87 87 0 1 1 171.5 171.5" pathLength="100"/>
-          <circle class="hvm-tip" id="hvmTip" r="7" cx="48.5" cy="171.5"/>
-        </svg>
-        <div class="hvm-soc-in">
-          <span class="hvm-lbl">SOC</span>
-          <div class="hvm-big"><b id="hvmSoc">–</b><small>%</small></div>
-          <div class="hvm-cells" id="hvmCells"><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
-      <span class="hvm-sub" id="hvmSocSub"></span>
-    </div>
+  <button type="button" class="hvm-soc" data-k="soc" aria-label="Battery charge">
+    <svg viewBox="0 0 220 200" aria-hidden="true">
+      <defs><linearGradient id="hvmArc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#17c964"/><stop offset="1" stop-color="#8dffa0"/></linearGradient></defs>
+      <path class="hvm-zone" d="M63.2 18.2A103 103 0 0 1 211.7 93.9" id="hvmZone"/>
+      <path class="hvm-trk" d="M48.5 171.5A87 87 0 1 1 171.5 171.5"/>
+      <path class="hvm-arc g" d="M48.5 171.5A87 87 0 1 1 171.5 171.5" pathLength="100"/>
+      <path class="hvm-arc" id="hvmArcP" d="M48.5 171.5A87 87 0 1 1 171.5 171.5" pathLength="100"/>
+    </svg>
+    <span class="hvm-in"><span class="hvm-lbl">SOC</span><span class="hvm-big"><b id="hvmSoc">–</b><small>%</small></span>
+      <span class="hvm-cells" id="hvmCells"><i></i><i></i><i></i><i></i><i></i></span></span>
+    <span class="hvm-sub" id="hvmSocSub"></span>
+  </button>
 
-    <!-- the Prius in X-ray: engine, motor and inverter, HV battery light up when they work -->
-    <div class="hvm-car">
-      <div class="hvx" id="hvmX" data-b="0" data-e="0" data-w="0">
-        <div class="hvx-fl"></div>
-        <div class="ly body"></div>
-        <div class="ly pt bat"></div><div class="ly pt mot"></div><div class="ly pt eng"></div>
-        <svg class="hvx-ln" viewBox="0 0 1200 546" aria-hidden="true">
-          <path class="tk e" d="M174 333L263 338"/>
-          <path class="tk b" d="M748 373C690 405 600 412 547 409S400 395 365 373"/>
-          <path class="tk w" d="M312 400L332 449"/>
-          <path class="fx e" d="M174 333L263 338"/>
-          <path class="fx b" d="M748 373C690 405 600 412 547 409S400 395 365 373"/>
-          <path class="fx w" d="M312 400L332 449"/>
-          <circle class="nd b" cx="748" cy="373" r="6"/><circle class="nd m" cx="365" cy="373" r="6"/>
-        </svg>
-      </div>
-      <div class="hvm-hv">
-        <div><span class="hvm-k">HV</span><b id="hvmV">–</b><small>V</small></div>
-        <div><b id="hvmA">–</b><small>A</small></div>
-        <div><b id="hvmKw">–</b><small>kW</small></div>
-      </div>
+  <div class="hvm-car">
+    <p class="hvm-say" id="hvmSay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 3.500C11 3.500 4.500 8.600 4.500 15.600c0 1.600.4 3 1 4.100C7 13.500 11.500 9.800 16 8.300c-4.100 2.400-7.400 6.300-8.600 11.400 1 .5 2.200.8 3.500.8 6.400 0 9.600-5.900 9.600-12.400z"/></svg><span id="hvmMode">Not connected</span><button type="button" class="hvm-go" id="hvmGo">Connect</button></p>
+    <div class="hvx" id="hvmX" data-b="0" data-e="0" data-w="0">
+      <div class="ly body"></div><div class="ly pt cab"></div><div class="ly pt bat"></div><div class="ly pt eng"></div><div class="ly pt mot"></div><div class="ly body veil"></div>
+      <svg class="hvx-ln" viewBox="0 0 1400 625" aria-hidden="true">
+        <path class="fx e" d="M262 408C290 418 318 412 345 404"/>
+        <path class="fx b" id="hvmCab" d="M941 427C905 462 860 474 778 482S640 490 561 435"/>
+        <path class="fx w" d="M424 452L413 548"/>
+      </svg>
+      <button type="button" class="hvx-hit eng" data-k="cool" aria-label="Engine"></button><button type="button" class="hvx-hit mot" data-k="mg2" aria-label="Motor"></button><button type="button" class="hvx-hit bat" data-k="bat" aria-label="HV battery"></button>
     </div>
-
-    <!-- 14 battery blocks -->
-    <div class="hvm-pn hvm-blk">
-      <div class="hvm-bh">
-        <div class="hvm-bt"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.500v3M7 10v4M10.500 10v4M14 10v4"/></svg><span>Block voltage (14)</span></div>
-        <div class="hvm-dl" id="hvmDl"><span>Δ</span><b id="hvmDelta">–</b><small>V</small></div>
-      </div>
-      <div class="hvm-chart">
-        <div class="hvm-ax" id="hvmAx"><span></span><span></span><span></span><span></span></div>
-        <div class="hvm-bars" id="hvmBars"></div>
-      </div>
-      <p class="hvm-note" id="hvmNote">Connect to read the 14 battery blocks.</p>
-    </div>
-
-    <!-- temperatures and the cooling fan -->
-    <div class="hvm-side">
-      <div class="hvm-row" id="hvmRBat"><svg class="ico" viewBox="0 0 24 24"><path d="M10 13.600V5.500a2 2 0 0 1 4 0v8.100a4 4 0 1 1-4 0z"/><path d="M12 9v6"/></svg><span>Batt</span><b id="hvmBat">–</b><small class="hvm-tu">°C</small></div>
-      <div class="hvm-row" id="hvmRFan"><svg class="ico hvm-fan" id="hvmFanI" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.800"/><path d="M12 10.200C11 6 12.500 3 15 3.500c2 .4 1.800 3.300-1.300 6.600M13.600 12.900c4.100 1.300 6 4.100 4.300 6-1.400 1.500-4-.1-5.100-4.500M10.400 12.900c-3 3-6.300 3.200-6.900.8-.5-2 2.100-3.400 6.400-2.200"/></svg><span>Fan</span><b id="hvmFan">–</b><small>%</small></div>
-      <div class="hvm-row" id="hvmRInv"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"/><rect x="9.500" y="9.500" width="5" height="5" rx="1"/></svg><span>Inv.</span><b id="hvmInv">–</b><small class="hvm-tu">°C</small></div>
-      <div class="hvm-row" id="hvmRMg1"><svg class="ico" viewBox="0 0 24 24"><circle cx="8.500" cy="15.500" r="3"/><path d="M8.500 10.500v2M8.500 18.500v2M3.500 15.500h2M11.500 15.500h2M5 12l1.400 1.400M10.600 17.600L12 19M5 19l1.400-1.400M10.600 13.400L12 12"/><circle cx="17" cy="7" r="2.200"/><path d="M17 3v1.800M17 9.200V11M13 7h1.800M19.200 7H21"/></svg><span>MG1</span><b id="hvmMg1">–</b><small class="hvm-tu">°C</small></div>
-      <div class="hvm-row" id="hvmRMg2"><svg class="ico" viewBox="0 0 24 24"><circle cx="8.500" cy="15.500" r="3"/><path d="M8.500 10.500v2M8.500 18.500v2M3.500 15.500h2M11.500 15.500h2M5 12l1.400 1.400M10.600 17.600L12 19M5 19l1.400-1.400M10.600 13.400L12 12"/><circle cx="17" cy="7" r="2.200"/><path d="M17 3v1.800M17 9.200V11M13 7h1.800M19.200 7H21"/></svg><span>MG2</span><b id="hvmMg2">–</b><small class="hvm-tu">°C</small></div>
-      <div class="hvm-row" id="hvmRCool"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v10M9 6h3M9 9h3"/><circle cx="12" cy="16.500" r="3.500"/><path d="M4 21c1.300 0 1.300-1 2.700-1s1.300 1 2.700 1 1.300-1 2.600-1 1.300 1 2.700 1 1.300-1 2.600-1 1.400 1 2.700 1"/></svg><span>Coolant</span><b id="hvmCool">–</b><small class="hvm-tu">°C</small></div>
-      <div class="hvm-row" id="hvmR12"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M7 8V6h3v2M14 8V6h3v2M6.500 13.500h3M14.500 13.500h3M16 12v3"/></svg><span>12 V</span><b id="hvmV12">–</b><small>V</small></div>
-    </div>
+    <button type="button" class="hvm-pw" data-k="kw" aria-label="Battery power">
+      <span class="hvm-n v"><b id="hvmV">–</b><small>V</small></span>
+      <span class="hvm-n k"><b id="hvmKw">–</b><small>kW</small></span>
+      <span class="hvm-n a"><b id="hvmA">–</b><small>A</small></span>
+      <span class="hvm-bar"><i id="hvmBar"></i><u style="left:50%"></u><u style="left:29.600%"></u><u style="left:70.400%"></u><u style="left:8.900%"></u><u style="left:91.100%"></u></span>
+      <span class="hvm-bl"><span>Charging</span><span>Using</span></span>
+    </button>
   </div>
-</section>
+
+  <div class="hvm-blk">
+    <div class="hvm-bh"><h2>Block voltage (14)</h2><p id="hvmPick"></p>
+      <button type="button" class="hvm-dl" id="hvmDl" data-k="dv" aria-label="Difference between blocks"><span id="hvmVerd"></span><b id="hvmDelta">–</b><small>V</small></button></div>
+    <div class="hvm-chart"><div class="hvm-ax" id="hvmAx"><span></span><span></span><span></span></div><div class="hvm-bars" id="hvmBars"></div></div>
+  </div>
+
+  <div class="hvm-side" id="hvmSide"></div>
+
+  <div class="hvm-dt" id="hvmDt" role="dialog" aria-modal="false" hidden>
+    <div class="hvm-dh"><h2 id="hvmDn"></h2><button type="button" id="hvmDx" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="hvm-dv"><b id="hvmDvv">–</b><small id="hvmDu"></small></p>
+    <div class="hvm-dg"><svg id="hvmDs" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><path class="ar"/><path class="ln" vector-effect="non-scaling-stroke"/></svg><span id="hvmDmx"></span><span id="hvmDmn"></span><em id="hvmDw"></em></div>
+    <p class="hvm-dm" id="hvmDm"></p>
+  </div>
+</div></section>
