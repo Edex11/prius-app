@@ -241,7 +241,7 @@ body.dimmed::after{content:"";position:fixed;inset:0;background:#000;opacity:.17
 .hb .bx{stroke:transparent;stroke-width:3.5}[data-b="1"] .hb .bx{stroke:var(--elec)}[data-b="-1"] .hb .bx{stroke:var(--regen)}[data-b="-1"] .cl{animation:hvch 1.2s ease-in-out infinite alternate}@keyframes hvch{from{filter:brightness(.75)}to{filter:brightness(1.35)}}
 .hs.s .w{stroke-width:18}.hs.s .d{stroke-width:9;stroke-dasharray:14 14}[data-w="1"] .hs.s{visibility:visible;stroke:var(--elec)}[data-w="1"][data-b="0"] .hs.s,[data-w="1"][data-e="1"] .hs.s{stroke:var(--fuel)}[data-r="1"] .hs.s{stroke:var(--regen)!important}[data-r="1"] .hs.s .d{animation-direction:reverse}[data-w="1"][data-b="0"][data-e="0"] .hs.s{visibility:hidden}
 .hvc .hl{left:87%!important;width:11%!important;opacity:.75!important}
-.wg{stroke-width:7;stroke:transparent;transition:stroke .4s}[data-w="1"] .wg.f{stroke:color-mix(in srgb,var(--elec) 75%,transparent)}[data-r="1"] .wg{stroke:var(--regen)!important;animation:hvch .8s ease-in-out infinite alternate}
+.wg{stroke-width:7;stroke:transparent;transition:stroke .4s}
 .hv-pw{width:min(100%,520px)}.hv-n{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}.hv-n span{font-size:16px;color:var(--mut)}.hv-n b{font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}.hv-n i{font-style:normal}[data-d=c] .hv-n b,[data-d=c].hv-pw b{color:var(--regen)}[data-d=u].hv-pw b{color:var(--elec)}
 .hv-b{position:relative;height:8px;border-radius:9px;background:var(--seg);overflow:hidden}.hv-b::after{content:"";position:absolute;left:calc(50% - 1.5px);top:0;bottom:0;width:3px;background:var(--tx)}
 .hv-b i{position:absolute;top:0;bottom:0;width:50%;transform:scaleX(0);transition:transform .35s ease-out}.hv-b .u{left:50%;transform-origin:0 0;background:var(--elec)}.hv-b .c{left:0;transform-origin:100% 0;background:var(--regen)}
@@ -595,3 +595,6 @@ html[data-lite] .hvx-ln .fx{animation-duration:2s}html[data-lite] .hvm-arc.g{dis
 .hvx-n.e{left:1%;top:14%}.hvx-n.w{left:39%;top:88%}
 @media(orientation:portrait),(max-width:819px){.hvx-n.e{left:4%;top:1%}.hvx-n.w{top:87%}}
 @media(orientation:landscape) and (min-width:820px) and (max-height:640px){.hvx-n.e{top:5%}}
+/* the wheels turn with the car's speed; a blurred copy fades in as they get fast */
+.hvx-w{position:absolute;transform:translate(-50%,-50%)}.hvx-w.f{left:29.386%;top:79.84%;width:12.36%;height:27.81%}.hvx-w.r{left:87.357%;top:65.55%;width:8.94%;height:23.62%}
+.hvx-w i{position:absolute;inset:0;background-size:100% 100%}.hvx-w .z{opacity:0;transition:opacity .6s}

@@ -231,8 +231,13 @@ function flLoop(t){flRaf=0;if(document.hidden)return;const lite=document.documen
 function flowSet(o,f){o.f=f;for(const l of o.L)l.t=f[l.k];if(!flRaf&&!document.hidden){flAt=performance.now()-31;flRaf=requestAnimationFrame(flLoop)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!flRaf&&flows.length){flAt=performance.now();flRaf=requestAnimationFrame(flLoop)}});
 const flHome=Flow($('hmFlow'),document.querySelector('.hm-side'),{b:document.querySelector('#hmFlow .fs.b .d'),e:document.querySelector('#hmFlow .fs.e .d')},()=>cur==='home'&&!carHome());
-const flHero=Flow(document.querySelector('.hvc svg'),document.querySelector('.hvc'),{b:document.querySelector('.hvc .hs.b .d'),e:document.querySelector('.hvc .hs.e .d'),w:document.querySelector('.hvc .hs.s .d')},()=>cur==='home'&&carHome());
-const flHv=Flow(document.querySelector('.hvx-ln'),$('hvmX'),{b:document.querySelector('.hvx-ln .b'),e:document.querySelector('.hvx-ln .e'),w:document.querySelector('.hvx-ln .w')},()=>cur==='hv');flHv.big=flHero.big=true;
+const flHero=Flow(document.querySelector('.hvc svg'),document.querySelector('.hvc'),{b:document.querySelector('.hvc .hs.b .d'),e:document.querySelector('.hvc .hs.e .d')},()=>cur==='home'&&carHome());
+const flHv=Flow(document.querySelector('.hvx-ln'),$('hvmX'),{b:document.querySelector('.hvx-ln .b'),e:document.querySelector('.hvx-ln .e')},()=>cur==='hv');flHv.big=flHero.big=true;
+/* HV Monitor wheels: the picture is squeezed by its box, so the turn is applied to a square inside it */
+const whl=[...document.querySelectorAll('.hvx-w')].map(w=>{const q=w.firstElementChild,a=q.animate([{transform:'rotate(0)'},{transform:'rotate(-360deg)'}],{duration:1000,iterations:Infinity});a.pause();return{a,z:w.lastElementChild}});let whV=0,whT=0,whTm=0;
+function whGo(){whTm=0;whV+=(whT-whV)*.16;if(Math.abs(whT-whV)<.01)whV=whT;for(const{a,z}of whl){if(whV<.01){if(a.playState==='running')a.pause()}else{a.updatePlaybackRate(whV);if(a.playState!=='running')a.play()}z.style.opacity=Math.max(0,Math.min(.8,(whV-.5)*.9)).toFixed(2)}
+  if(whV!==whT&&cur==='hv')whTm=setTimeout(whGo,60)}
+function wheels(v){whT=Math.min(matchMedia('(prefers-reduced-motion:reduce)').matches?.35:1.6,Math.max(0,+v||0)/40);if(whT!==whV&&!whTm)whGo()}   // turns per second: 1 at 40 km/h
 const kwT=v=>{v=Math.abs(v);return(v<9.95?v.toFixed(1):String(Math.round(v)))+' kW'};
 function heroUpd(d,live,m,kw,fw){const v=$('hv');v.dataset.b=fw.B;v.dataset.e=fw.E;v.dataset.w=fw.W?1:0;v.dataset.r=live&&kw<-.15&&fw.W?1:0;
   setTxt('hvSpd',live&&s.speed!=null?fSpd(s.speed):'');setTxt('hvU',US()?'mph':'km/h');setTxt('hvDo',T(m[0]));setTxt('hvPt',T(live&&kw<-.15?'Charging':'Power'));setTxt('hvKw',live&&d.kw!=null?Math.abs(kw).toFixed(1):'–');
@@ -459,7 +464,7 @@ function hvmUpd(d){
   arc.style.opacity=soc==null?0:1;arcG.style.opacity=soc==null?0:'';cls($('hvmSoc').closest('button'),'hvm-soc '+lvl('soc',soc));
   [...$('hvmCells').children].forEach((c,i)=>c.classList.toggle('on',soc!=null&&soc>=i*20+8));put($('hvmSocSub'),on?T('Normal 40–80%'):'');
   const w=on?d.flow:{E:0,B:0,W:0},kw=on&&d.kw!=null?d.kw:null;X.dataset.b=w.B||0;X.dataset.e=w.E?1:0;X.dataset.w=w.W||0;
-  {const f=flowKw(d,on),lab=(e,t,v,c)=>{e.classList.toggle('on',v!=null);e.classList.toggle('c',!!c);if(v!=null){put(e.children[0],t);put(e.children[1],(c?'':'≈ ')+kwT(v))}};flowSet(flHv,f);
+  {const f=flowKw(d,on),lab=(e,t,v,c)=>{e.classList.toggle('on',v!=null);e.classList.toggle('c',!!c);if(v!=null){put(e.children[0],t);put(e.children[1],(c?'':'≈ ')+kwT(v))}};flowSet(flHv,f);wheels(on?s.speed:0);
     lab($('hvxE'),T('Engine'),f.en);lab($('hvxW'),f.brake?T('From braking'):T('To the wheels'),f.w&&f.known&&(f.brake||!f.e||f.en!=null)?f.w:null,f.brake)}
   const dir=kw==null?'':kw<-.5?'c':kw>.5?'u':'';put($('hvmKw'),kw==null?'–':kw.toFixed(1));cls($('hvmKw'),dir);put($('hvmV'),on&&s.packV?s.packV.toFixed(1):'–');put($('hvmA'),on&&s.current!=null?s.current.toFixed(1):'–');
   cls($('hvmBar'),kw!=null&&kw<0?'c':'');$('hvmBar').style.transform='scaleX('+Math.sqrt(Math.min(1,Math.abs(kw||0)/30)).toFixed(3)+')';   // marks at 5 and 20 kW, full at 30

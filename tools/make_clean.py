@@ -125,6 +125,8 @@ css += f'.hm-car .im,.hm-car .wh{{background-image:url(data:image/webp;base64,{c
 for k, cl in (('body', 'body'), ('engine', 'eng'), ('motor', 'mot'), ('battery', 'bat'), ('cable', 'cab')):   # the X-ray Prius on the HV Monitor, one layer per part
     b = base64.b64encode(open(f'{C}/hv-{k}.webp', 'rb').read()).decode()
     css += f'.hvx .ly.{cl}{{background-image:url(data:image/webp;base64,{b})}}\n'
+for k, cl in (('wheel', 's'), ('wheel-blur', 'z')):   # its turning wheels
+    css += f'.hvx-w .{cl}{{background-image:url(data:image/webp;base64,{base64.b64encode(open(f"{C}/hv-{k}.webp", "rb").read()).decode()})}}\n'
 h = h[:i] + css + rd(C + '/clean.css') + h[j:]
 j = h.rindex('</body>'); h = h[:j] + '<script>\n' + rd(C + '/clean.js') + '</script>\n' + h[j:]
 assert 'Parked here' not in h.split('<script>')[0]
