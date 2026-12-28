@@ -390,7 +390,7 @@ body.editing #dash .wcard{animation:none;outline:2px solid var(--line2);outline-
 .wcard{background:var(--tile);border:0;border-radius:16px;padding:14px 16px 16px}#dash{gap:12px}body.editing #dash .wcard{outline-offset:-2px}
 .dgnote,.restorebox,.dtc,.dgc{background:color-mix(in srgb,var(--tx) 7%,transparent)}
 .mo{display:grid;gap:12px}.mo button{background:var(--tile);border:0;border-radius:16px;padding:20px}
-.mo button:nth-child(1) svg{color:var(--elec)}.mo button:nth-child(2) svg{color:var(--warn)}.mo button:nth-child(3) svg{color:var(--violet)}.mo button:nth-child(4) svg{color:var(--regen)}
+.mo button:nth-child(1) svg{color:var(--elec)}.mo button:nth-child(2) svg{color:var(--warn)}.mo button:nth-child(3) svg{color:var(--violet)}.mo button:nth-child(4) svg{color:var(--regen)}.mo button:nth-child(n+5) svg{color:var(--cyan)}
 button.pri{background:var(--elec);color:var(--on)}nav#tabs button.on svg.ico{color:var(--elec)}.ldchips button.on{border-bottom-color:var(--elec)}
 .card button:not(.pri):not(.warn):not(.tx){background:color-mix(in srgb,var(--tx) 10%,transparent)}
 /* sheets and messages */
@@ -415,8 +415,11 @@ body[data-tab=home]:not(.live) header #btnConnect{display:none}
 /* always a dark instrument, also in the light theme */
 :root.hvd,:root.hvd[data-theme]{--bg:#030709;--bg2:#030709;--card:#0a1318;--card2:#101b21;--tx:#f2f7f9;--mut:#a3b6be;--dim:#8a9ea7;--line:#18272e;--line2:#2b3e47;--seg:#17252c;--tile:#0a1318;
   --elec:#4db5ff;--regen:#3fe58c;--fuel:#ffae3b;--warn:#ffd23f;--bad:#ff6464;--cyan:#4fe3ee;--ac:#58b4f5;--on:#04131d;color-scheme:dark}
+/* name and badge. The badge is a picture the owner picks himself (More > Badge picture), kept on this device only */
+#hmName{font-size:clamp(20px,2.5vw,30px);font-weight:600;font-style:italic;white-space:nowrap;color:var(--tx)}#hmName i{color:var(--cyan)}
+#bdg{height:44px;max-width:110px;object-fit:contain;flex:none;margin-right:4px}#bdg[hidden]{display:none}body.hasbdg #hdCar{display:none}
 body[data-tab=hv] #pgT{font-size:clamp(20px,2.5vw,30px);font-weight:600;letter-spacing:.01em;font-style:italic;color:var(--cyan);white-space:nowrap}
-body[data-tab=hv] #pgT::before{content:"PRIUS ";color:var(--tx);letter-spacing:.05em}
+body[data-tab=hv] #pgT::before{content:"Prius Gen 3  ";color:var(--tx);letter-spacing:.05em}
 body[data-tab=hv] header #status{display:none}
 #hvmClock{display:none;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;margin-left:auto;padding-right:8px}
 #tab-hv{padding:0}
@@ -551,7 +554,7 @@ html[data-lite] .hvx-ln .fx{animation-duration:2s}html[data-lite] .hvm-arc.g{dis
 /* head unit, iPad, laptop: everything on one screen */
 @media(orientation:landscape) and (min-width:820px){
   body[data-tab=hv] #hvmClock{display:block}body[data-tab=hv] main{padding-top:0;padding-bottom:12px;overflow:hidden}
-  body[data-tab=hv] #pgT::before{content:"PRIUS  Gen3   ";white-space:pre}
+  body[data-tab=hv] #pgT::before{content:"Prius Gen 3   ";white-space:pre}
   .hvm{grid-template-columns:minmax(178px,.84fr) minmax(0,2.6fr) minmax(200px,.86fr);grid-template-rows:minmax(0,1fr) auto;gap:10px 20px;height:calc(100dvh - 78px);min-height:400px}
   .hvm-left{grid-area:1/1;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:16px;padding-top:4px;min-height:0}.hvm-left .hvm-soc{grid-row:auto}
   .hvm .hvm-soc{width:100%;max-width:250px}.hvm .hvm-tr{min-height:0}
@@ -571,10 +574,12 @@ html[data-lite] .hvx-ln .fx{animation-duration:2s}html[data-lite] .hvm-arc.g{dis
 }
 /* phone */
 @media(orientation:portrait),(max-width:819px){
-  body[data-tab=hv] #pgT::before{content:""}
+  body[data-tab=hv] #pgT{line-height:1.12}body[data-tab=hv] #pgT::before{display:block;font-size:16px;letter-spacing:.02em}#hmName{font-size:17px;line-height:1.15}#hmName i{display:block}.brand{gap:8px}#bdg{height:34px;max-width:56px;margin-right:0}
   body[data-tab=hv] #pgT{padding-right:12px}
   .hvm-car{order:-1}.hvx{width:calc(100% + 24px);margin:0 -12px}
   .hvm-bh{flex-wrap:wrap}.hvm-bh h2{flex:1}.hvm-bh p{order:3;flex:1 0 100%}.hvm-chart{min-height:150px;gap:6px}.hvm-b span{font-size:12px}
   .hvm-row b{font-size:clamp(22px,6.6vw,27px)}.hvm-row>span{font-size:clamp(14px,3.9vw,16px)}.hvm-row small{font-size:14px}.hvm-side{column-gap:18px}
 }
 @media(orientation:landscape) and (max-width:819px){.hvx{width:min(100%,520px);margin:0 auto}}
+
+@media(max-width:380px){header #hdCar{height:38px}}

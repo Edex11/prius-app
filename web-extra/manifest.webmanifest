@@ -1,6 +1,6 @@
 {
-  "name": "Prius Hybrid System",
-  "short_name": "Hybrid",
+  "name": "Prius Gen 3",
+  "short_name": "Prius Gen 3",
   "start_url": "./prius-energy.html",
   "scope": "./",
   "display": "standalone",

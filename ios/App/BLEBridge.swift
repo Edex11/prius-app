@@ -180,7 +180,7 @@ final class BLEBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 reply(nil, "NetworkError: Bluetooth is not ready yet. Try again in a moment.")
             }
         case .unauthorized:
-            reply(nil, "SecurityError: Bluetooth permission is off for Hybrid System. Turn it on in Settings → Privacy & Security → Bluetooth.")
+            reply(nil, "SecurityError: Bluetooth permission is off for Prius Gen 3. Turn it on in Settings → Privacy & Security → Bluetooth.")
         case .poweredOff:
             reply(nil, "NetworkError: Bluetooth is turned off. Turn it on in Control Center, then try again.")
         default:

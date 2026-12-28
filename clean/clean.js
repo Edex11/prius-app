@@ -322,6 +322,16 @@ side.innerHTML=LIST.map(k=>`<button type="button" class="hvm-row" data-k="${k}" 
 const rows={};LIST.forEach(k=>{const e=side.querySelector(`[data-k=${k}]`);rows[k]={e,b:e.querySelector('b'),u:e.querySelector('small')}});
 bars.innerHTML=Array.from({length:14},(_,i)=>`<button type="button" class="hvm-b" data-i="${i}" aria-label="Block ${i+1}"><i></i><span>${String(i+1).padStart(2,'0')}</span></button>`).join('');
 const B=[...bars.children],put=(e,t)=>{if(e.textContent!==t)e.textContent=t},cls=(e,c)=>{if(e.className!==c)e.className=c};
+/* badge picture: chosen by the owner, shrunk and kept on this device only */
+{const K='priusClean.badge',im=$('bdg'),mo=document.querySelector('#tab-more .mo'),pic='<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.500" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4.500 4 4"/></svg>';
+Object.assign(TH,{'Badge picture':'รูปโลโก้','Choose a picture to show beside the name':'เลือกรูปที่จะแสดงข้างชื่อแอป','Remove badge picture':'ลบรูปโลโก้','Show the small car again':'กลับไปใช้รูปรถเล็ก','That picture could not be opened. Try a PNG or JPG.':'เปิดรูปนี้ไม่ได้ ลองใช้ PNG หรือ JPG'});
+const mk=(t,d)=>{const b=document.createElement('button');b.type='button';b.innerHTML=pic+'<span><b>'+T(t)+'</b><small>'+T(d)+'</small></span>';mo.append(b);return b},add=mk('Badge picture','Choose a picture to show beside the name'),rm=mk('Remove badge picture','Show the small car again'),f=document.createElement('input');
+f.type='file';f.accept='image/*';f.id='bdgFile';f.hidden=true;document.body.append(f);
+const set=u=>{im.hidden=rm.hidden=!u;if(u)im.src=u;else im.removeAttribute('src');document.body.classList.toggle('hasbdg',!!u)};
+let u0=null;try{u0=localStorage.getItem(K)}catch(e){}set(u0);
+add.onclick=()=>f.click();rm.onclick=()=>{try{localStorage.removeItem(K)}catch(e){}set(null)};
+f.onchange=()=>{const x=f.files[0];f.value='';if(!x)return;const o=URL.createObjectURL(x),i=new Image(),no=()=>{URL.revokeObjectURL(o);toast(T('That picture could not be opened. Try a PNG or JPG.'))};
+i.onerror=no;i.onload=()=>{try{const w=i.naturalWidth||300,h=i.naturalHeight||300,k=Math.min(1,132/h,330/w),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);const u=c.toDataURL('image/png');localStorage.setItem(K,u);set(u);URL.revokeObjectURL(o);showTab('home')}catch(e){no()}};i.src=o}}
 {const c=document.createElement('b');c.id='hvmClock';$('pgT').after(c)}
 let blkAsk=0,pick=-1,open=null,view='v',hist10=[],histAt=0;
 

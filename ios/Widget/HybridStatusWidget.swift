@@ -636,7 +636,7 @@ struct HybridStatusWidget: Widget {
                     LinearGradient(colors: [T.bgTop, T.bgBottom], startPoint: .top, endPoint: .bottom)
                 }
         }
-        .configurationDisplayName("Prius")
+        .configurationDisplayName("Prius Gen 3")
         .description("Your Prius at a glance: hybrid battery, range, fuel, 12 V battery, coolant, tires and doors.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryRectangular, .accessoryCircular, .accessoryInline])

@@ -78,12 +78,17 @@ sub('const ldHist={};', "const LDCOL={kw:'--elec',soc:'--regen',current:'--cyan'
 sub("if(c.theme||!c.migAmber)document.documentElement.dataset.theme=c.migAmber?c.theme:'amber';",
     "var k=localStorage.getItem('priusClean.look')||'dark',n=new Date(),mm=n.getHours()*60+n.getMinutes();document.documentElement.dataset.theme=k==='dark'||(k==='auto'&&(mm>=1110||mm<360))?'dark':'light';")
 sub('data-theme="midnight" data-ac="blue"', 'data-theme="dark" data-cockpit="off"')
-sub('<div id="intro"><div class="in-box"><div class="in-wm" id="inWm">Hybrid <span>System</span></div><div class="in-line"></div></div></div>', '<div id="intro"><div class="in-box"><div class="in-wm" id="inWm">Hybrid System</div></div></div>')
+sub('<div id="intro"><div class="in-box"><div class="in-wm" id="inWm">Hybrid <span>System</span></div><div class="in-line"></div></div></div>', '<div id="intro"><div class="in-box"><div class="in-wm" id="inWm">Prius Gen 3</div></div></div>')
 
 # --- pages
 sub('  <button id="btnConnect" class="pri">', '  <button id="hmAl" type="button"></button>\n  <button id="btnConnect" class="pri">')
 h, n = re.subn(r'(<div class="brand" title="[^"]*">)', r'\1<i id="hdCar" role="img" aria-label="Prius"></i>', h); assert n == 1
-sub('<div class="brand" title', '<button id="pgBack" class="ic" aria-label="Back" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="pgT"></h1>\n  <div class="brand" title')
+# the name people see. The backup file keeps its old tag so old backups still open
+sub('content="Hybrid">', 'content="Prius Gen 3">'); sub('<title>Hybrid System</title>', '<title>Prius Gen 3</title>')
+sub('placeholder="Hybrid System"', 'placeholder="Prius Gen 3"'); sub('<b>Hybrid System</b>', '<b>Prius Gen 3</b>')
+sub('open Hybrid System from your home screen', 'open Prius Gen 3 from your home screen')
+sub('<span class="wm">', '<span id="hmName">Prius <i>Gen 3</i></span><span class="wm">')
+sub('<div class="brand" title', '<button id="pgBack" class="ic" aria-label="Back" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><img id="bdg" alt="" hidden><h1 id="pgT"></h1>\n  <div class="brand" title')
 sub('<section id="tab-energy" class="tab on">', '@@HOME@@<section id="tab-energy" class="tab">')
 i = h.index('  <div class="card" id="nobt">'); j = h.index('  <div class="modebar">', i); nobt = h[i:j]; h = h[:i] + h[j:]
 bars = '  <div id="alertBar"></div>\n  <div id="mirrorBar"><span class="dot ok"></span><span id="mirrorTxt"></span></div>\n'; sub(bars, '')
