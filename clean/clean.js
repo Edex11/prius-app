@@ -1,6 +1,6 @@
 Object.assign(TH,{"HV Monitor":"มอนิเตอร์ไฮบริด","HV":"HV","Block voltage (14)":"แรงดันแบตแต่ละก้อน (14)","Intake air":"อากาศเข้าแบต","Fan":"พัดลม","Engine coolant":"น้ำหล่อเย็นเครื่อง",
   "12 V battery":"แบตเตอรี่ 12 V","Weakest block":"ก้อนที่อ่อนที่สุด","Connect to read the 14 battery blocks.":"เชื่อมต่อเพื่ออ่านแบตเตอรี่ทั้ง 14 ก้อน",
-  "Reading the 14 battery blocks…":"กำลังอ่านแบตเตอรี่ 14 ก้อน…","Normal 40–80%":"ปกติ 40–80%","Weakest":"อ่อนสุด","Coolant":"น้ำหล่อเย็น","Gen 3":"Gen 3","SOC":"SOC"});
+  "Reading the 14 battery blocks…":"กำลังอ่านแบตเตอรี่ 14 ก้อน…","Normal 40–80%":"ปกติ 40–80%","Weakest":"อ่อนสุด","Coolant":"น้ำหล่อเย็น","Gen 3":"Gen 3","SOC":"SOC","Engine":"เครื่องยนต์","Motor / inverter":"มอเตอร์ / อินเวอร์เตอร์","HV battery":"แบตเตอรี่ไฮบริด","HV MONITOR":"มอนิเตอร์ไฮบริด","Gen3":"Gen3","PRIUS":"PRIUS"});
 /* ---------------- Clean version: Home and More pages. Readings and connection come from the shared code above. ---------------- */
 Object.assign(TH,{"Home":"หน้าหลัก","More":"เพิ่มเติม","Charging":"กำลังชาร์จ","Using":"กำลังใช้","Not connected":"ยังไม่ได้เชื่อมต่อ","Try the demo":"ลองเดโม",
   "Turn the car to READY first.":"เปิดรถให้ขึ้น READY ก่อน","Charge":"ชาร์จ","Power":"กำลัง","Wheels":"ล้อ","Gauge":"เกจ","Bar":"แถบ","Graph":"กราฟ","Press and hold a small dial to change it: gauge, bar or graph":"กดค้างที่เกจเล็กเพื่อเปลี่ยน: เกจ แถบ หรือกราฟ","Small dials":"เกจเล็ก","Economy now":"ประหยัดตอนนี้","Running on electricity":"วิ่งด้วยไฟฟ้า","Braking charges the battery":"เบรกกำลังชาร์จแบตเตอรี่",
@@ -298,11 +298,9 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{HR.key=''
 
 HM_PAGE.hv='';
 {
-const H=$('hvmHero'),arc=$('hvmArcP'),tip=$('hvmTip'),bars=$('hvmBars');
-// the same Prius drawing as Home, with its own ids so the two never clash
-{const src=document.querySelector('#hv .hvc');if(src)H.innerHTML=src.outerHTML.replace(/\bid="([^"]+)"/g,'id="hvm_$1"').replace(/url\(#([^)]+)\)/g,'url(#hvm_$1)').replace(/href="#([^"]+)"/g,'href="#hvm_$1"')}
+const H=$('hvmX'),arc=$('hvmArcP'),arcG=document.querySelector('#hvm .hvm-arcg'),tip=$('hvmTip'),bars=$('hvmBars');
 // gauge ticks: 21 marks over the 270° sweep, a long one every 25 %
-{let t='';for(let i=0;i<=20;i++){const a=(225-i*13.5)*Math.PI/180,mj=i%5===0,r1=mj?95:97,r2=100;
+{let t='';for(let i=0;i<=20;i++){const a=(225-i*13.5)*Math.PI/180,mj=i%5===0,r1=101,r2=mj?109:106;
   t+=`<line class="${mj?'mj':''}" x1="${(110+Math.cos(a)*r1).toFixed(1)}" y1="${(110-Math.sin(a)*r1).toFixed(1)}" x2="${(110+Math.cos(a)*r2).toFixed(1)}" y2="${(110-Math.sin(a)*r2).toFixed(1)}"/>`}
   $('hvmTicks').innerHTML=t}
 bars.innerHTML=Array.from({length:14},(_,i)=>`<div class="hvm-b"><em></em><i></i><span>${String(i+1).padStart(2,'0')}</span></div>`).join('');
@@ -328,16 +326,15 @@ function hvmUpd(d){
   $('hvm').style.setProperty('--mc',mc);setTxt('hvmMode',T(m[0]));
   // charge
   const soc=live&&s.soc!=null?s.soc:null,f=soc==null?0:Math.max(0,Math.min(1,soc/100));
-  setTxt('hvmSoc',soc==null?'–':soc.toFixed(1));arc.style.strokeDasharray=(f*100).toFixed(2)+' 1000';
+  setTxt('hvmSoc',soc==null?'–':soc.toFixed(1));arc.style.strokeDasharray=arcG.style.strokeDasharray=(f*100).toFixed(2)+' 1000';
   const p=arc.getPointAtLength(L*f);tip.setAttribute('cx',p.x.toFixed(1));tip.setAttribute('cy',p.y.toFixed(1));
   $('hvmCells').querySelectorAll('i').forEach((c,i)=>c.classList.toggle('on',soc!=null&&soc>=i*20+8));
   setTxt('hvmSocSub',live?T('Normal 40–80%'):'');
-  // the car: same energy-flow states as Home
+  // the X-ray car: the engine, motor/inverter and battery light up when they work, lines show where the energy goes
   const fw=live?d.flow:{E:0,B:0,W:0},kw=live&&d.kw!=null?d.kw:0;
-  H.dataset.b=fw.B;H.dataset.e=fw.E;H.dataset.w=fw.W?1:0;H.dataset.r=live&&kw<-.15&&fw.W?1:0;H.style.setProperty('--mc',mc);
-  H.style.setProperty('--ws',Math.max(.45,Math.min(5,60/Math.max(10,Math.round((s.speed||0)/15)*15))).toFixed(2)+'s');
+  H.dataset.b=fw.B||0;H.dataset.e=fw.E?1:0;H.dataset.w=fw.W?1:0;H.dataset.r=live&&kw<-.15&&fw.W?1:0;
   H.style.setProperty('--fs',[1.3,.95,.65,.42][Math.min(3,Math.floor(Math.abs(kw)/5))]+'s');
-  {const n=soc==null?0:soc/100*14;H.querySelectorAll('.cl').forEach((c,i)=>{const o=Math.max(.12,Math.min(1,n-i));if(c.__o!==o){c.__o=o;c.style.opacity=o}})}
+  hvmClk();
   // HV volts, amps, kW (+ = from the battery, − = charging)
   const pv=live&&s.packV?s.packV:null,I=live&&s.current!=null?s.current:null,dir=kw<-.15?'c':kw>.15?'u':'';
   setTxt('hvmV',pv==null?'–':pv.toFixed(1));setTxt('hvmA',I==null?'–':I.toFixed(1));setTxt('hvmKw',live&&d.kw!=null?d.kw.toFixed(2):'–');
@@ -353,6 +350,8 @@ function hvmUpd(d){
   row('hvmV12',live&&s.v12!=null?s.v12.toFixed(1):'–',live&&s.v12!=null&&v12Bad(s.v12)?'bad':'');
   document.querySelectorAll('#hvm .hvm-tu').forEach(e=>e.textContent=US()?'°F':'°C');
 }
+function hvmClk(){const n=new Date();setTxt('hvmClock',String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'))}
+setInterval(()=>{if(cur==='hv')hvmClk()},15000);
 window.hvmUpd=hvmUpd;
 {const base=window.renderLive;window.renderLive=d=>{d=d||derive();base(d);hvmUpd(d)}}
 {const base=window.showTab;window.showTab=t=>{base(t);if(t==='hv'){blkAsk=0;blkDrawn=-1;hvmUpd()}}}
