@@ -87,7 +87,7 @@ sub('<div class="brand" title', '<button id="pgBack" class="ic" aria-label="Back
 sub('<section id="tab-energy" class="tab on">', '@@HOME@@<section id="tab-energy" class="tab">')
 i = h.index('  <div class="card" id="nobt">'); j = h.index('  <div class="modebar">', i); nobt = h[i:j]; h = h[:i] + h[j:]
 bars = '  <div id="alertBar"></div>\n  <div id="mirrorBar"><span class="dot ok"></span><span id="mirrorTxt"></span></div>\n'; sub(bars, '')
-sub('@@HOME@@', rd(C + '/home.html').replace('<div id="hmNotes"></div>', '<div id="hmNotes">\n' + nobt + bars + '</div>'))
+sub('@@HOME@@', rd(C + '/home.html').replace('<div id="hmNotes"></div>', '<div id="hmNotes">\n' + nobt + bars + '</div>') + rd(C + '/hvmon.html'))
 i = h.index('<nav id="tabs">'); j = h.index('</nav>', i) + 7; h = h[:i] + rd(C + '/nav.html') + h[j:]
 sub("let cur='energy';", "let cur='home';")
 sub("$('nobt').style.display='block';showTab('energy');", "$('nobt').style.display='block';showTab('home');", 2)

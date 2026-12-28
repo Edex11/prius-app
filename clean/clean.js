@@ -1,3 +1,6 @@
+Object.assign(TH,{"HV Monitor":"มอนิเตอร์ไฮบริด","HV":"HV","Block voltage (14)":"แรงดันแบตแต่ละก้อน (14)","Intake air":"อากาศเข้าแบต","Fan":"พัดลม","Engine coolant":"น้ำหล่อเย็นเครื่อง",
+  "12 V battery":"แบตเตอรี่ 12 V","Weakest block":"ก้อนที่อ่อนที่สุด","Connect to read the 14 battery blocks.":"เชื่อมต่อเพื่ออ่านแบตเตอรี่ทั้ง 14 ก้อน",
+  "Reading the 14 battery blocks…":"กำลังอ่านแบตเตอรี่ 14 ก้อน…","Normal 40–80%":"ปกติ 40–80%","Weakest":"อ่อนสุด","Coolant":"น้ำหล่อเย็น","Gen 3":"Gen 3","SOC":"SOC"});
 /* ---------------- Clean version: Home and More pages. Readings and connection come from the shared code above. ---------------- */
 Object.assign(TH,{"Home":"หน้าหลัก","More":"เพิ่มเติม","Charging":"กำลังชาร์จ","Using":"กำลังใช้","Not connected":"ยังไม่ได้เชื่อมต่อ","Try the demo":"ลองเดโม",
   "Turn the car to READY first.":"เปิดรถให้ขึ้น READY ก่อน","Charge":"ชาร์จ","Power":"กำลัง","Wheels":"ล้อ","Gauge":"เกจ","Bar":"แถบ","Graph":"กราฟ","Press and hold a small dial to change it: gauge, bar or graph":"กดค้างที่เกจเล็กเพื่อเปลี่ยน: เกจ แถบ หรือกราฟ","Small dials":"เกจเล็ก","Economy now":"ประหยัดตอนนี้","Running on electricity":"วิ่งด้วยไฟฟ้า","Braking charges the battery":"เบรกกำลังชาร์จแบตเตอรี่",
@@ -233,7 +236,7 @@ function homeUpd(d){
 }
 {const base=renderLive;window.renderLive=d=>{d=d||derive();base(d);homeUpd(d)}}
 {const base=showTab;window.showTab=t=>{
-  base(t);const top=['home','battery','trip','more'].includes(t);
+  base(t);const top=['home','hv','battery','trip','more'].includes(t);
   document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.tab===(top?t:'more');b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('pgBack').hidden=top;$('pgT').textContent=t==='home'?'':T(HM_PAGE[t]||'');document.querySelector('main').scrollTop=0;
   if(t==='home'){htAt=0;homeUpd()}}}
@@ -290,3 +293,68 @@ function tripSummary(){sumOn=true;sumH.textContent=T('Trip summary');showTab('tr
 showTab('home');
 trTree(document.body);document.querySelectorAll('#hmFlow text').forEach(e=>e.textContent=T(e.textContent));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{HR.key='';ringGo()});
+
+/* ============ HV MONITOR: charge, the Prius with its energy flow, HV volts/amps/kW, the 14 blocks, temperatures ============ */
+
+HM_PAGE.hv='';
+{
+const H=$('hvmHero'),arc=$('hvmArcP'),tip=$('hvmTip'),bars=$('hvmBars');
+// the same Prius drawing as Home, with its own ids so the two never clash
+{const src=document.querySelector('#hv .hvc');if(src)H.innerHTML=src.outerHTML.replace(/\bid="([^"]+)"/g,'id="hvm_$1"').replace(/url\(#([^)]+)\)/g,'url(#hvm_$1)').replace(/href="#([^"]+)"/g,'href="#hvm_$1"')}
+// gauge ticks: 21 marks over the 270° sweep, a long one every 25 %
+{let t='';for(let i=0;i<=20;i++){const a=(225-i*13.5)*Math.PI/180,mj=i%5===0,r1=mj?95:97,r2=100;
+  t+=`<line class="${mj?'mj':''}" x1="${(110+Math.cos(a)*r1).toFixed(1)}" y1="${(110-Math.sin(a)*r1).toFixed(1)}" x2="${(110+Math.cos(a)*r2).toFixed(1)}" y2="${(110-Math.sin(a)*r2).toFixed(1)}"/>`}
+  $('hvmTicks').innerHTML=t}
+bars.innerHTML=Array.from({length:14},(_,i)=>`<div class="hvm-b"><em></em><i></i><span>${String(i+1).padStart(2,'0')}</span></div>`).join('');
+const L=arc.getTotalLength(),B=[...bars.children];
+let blkAsk=0,blkDrawn=-1;
+const tC=c=>c==null?'–':Math.round(US()?c*9/5+32:c);
+function row(id,val,cls){setTxt(id,val);const r=$(id).parentNode;r.classList.toggle('warn',cls==='warn');r.classList.toggle('bad',cls==='bad')}
+function drawBlocks(live){
+  const a=live&&s.blocks&&s.blocks.length===14?s.blocks:null,note=$('hvmNote'),dl=$('hvmDl');
+  if(!a){bars.classList.add('wait');B.forEach(b=>{b.className='hvm-b';b.style.removeProperty('--h')});setTxt('hvmDelta','–');dl.className='hvm-dl';
+    [...$('hvmAx').children].forEach(e=>e.textContent='');note.textContent=T(live?'Reading the 14 battery blocks…':'Connect to read the 14 battery blocks.');row('hvmMin','–');setTxt('hvmMinL',T('Weakest'));return}
+  bars.classList.remove('wait');
+  const mn=Math.min(...a),mx=Math.max(...a),lo=Math.floor((mn-.06)/.2)*.2,span=Math.max(.6,Math.ceil((mx+.06-lo)/.2)*.2),il=a.indexOf(mn),ih=a.indexOf(mx),d=mx-mn;
+  [...$('hvmAx').children].forEach((e,i)=>e.textContent=(lo+span*(3-i)/3).toFixed(2));
+  B.forEach((b,i)=>{b.style.setProperty('--h',(Math.max(.02,(a[i]-lo)/span)*100).toFixed(1)+'%');b.className='hvm-b'+(i===il&&d>.05?' lo':i===ih&&d>.05?' hi':'');b.firstChild.textContent=a[i].toFixed(2)});
+  setTxt('hvmDelta',d.toFixed(2));dl.className='hvm-dl '+(d<.3?'ok':d<.6?'mid':'bad');
+  row('hvmMin',mn.toFixed(2),d>=.6?'bad':d>=.3?'warn':'');setTxt('hvmMinL',T('Weakest')+' #'+String(il+1).padStart(2,'0'));
+  const ago=Math.max(0,Math.round((Date.now()-(s.blocksAt||Date.now()))/1000));
+  note.textContent=LANG==='th'?`อัปเดต ${ago} วินาทีที่แล้ว · ต่างกันมากสุด ${d.toFixed(2)} V`:`Updated ${ago} s ago · spread ${d.toFixed(2)} V (under 0.30 V is healthy at rest)`}
+function hvmUpd(d){
+  if(cur!=='hv')return;const live=!!(running||mirror);document.body.classList.toggle('live',live);d=d||derive();
+  const m=live?(HM_MODE[d.flow.mode]||HM_MODE.READY):['Not connected','mut'],mc='var(--'+(m[1]==='mut'?(live?'cyan':'elec'):m[1])+')';
+  $('hvm').style.setProperty('--mc',mc);setTxt('hvmMode',T(m[0]));
+  // charge
+  const soc=live&&s.soc!=null?s.soc:null,f=soc==null?0:Math.max(0,Math.min(1,soc/100));
+  setTxt('hvmSoc',soc==null?'–':soc.toFixed(1));arc.style.strokeDasharray=(f*100).toFixed(2)+' 1000';
+  const p=arc.getPointAtLength(L*f);tip.setAttribute('cx',p.x.toFixed(1));tip.setAttribute('cy',p.y.toFixed(1));
+  $('hvmCells').querySelectorAll('i').forEach((c,i)=>c.classList.toggle('on',soc!=null&&soc>=i*20+8));
+  setTxt('hvmSocSub',live?T('Normal 40–80%'):'');
+  // the car: same energy-flow states as Home
+  const fw=live?d.flow:{E:0,B:0,W:0},kw=live&&d.kw!=null?d.kw:0;
+  H.dataset.b=fw.B;H.dataset.e=fw.E;H.dataset.w=fw.W?1:0;H.dataset.r=live&&kw<-.15&&fw.W?1:0;H.style.setProperty('--mc',mc);
+  H.style.setProperty('--ws',Math.max(.45,Math.min(5,60/Math.max(10,Math.round((s.speed||0)/15)*15))).toFixed(2)+'s');
+  H.style.setProperty('--fs',[1.3,.95,.65,.42][Math.min(3,Math.floor(Math.abs(kw)/5))]+'s');
+  {const n=soc==null?0:soc/100*14;H.querySelectorAll('.cl').forEach((c,i)=>{const o=Math.max(.12,Math.min(1,n-i));if(c.__o!==o){c.__o=o;c.style.opacity=o}})}
+  // HV volts, amps, kW (+ = from the battery, − = charging)
+  const pv=live&&s.packV?s.packV:null,I=live&&s.current!=null?s.current:null,dir=kw<-.15?'c':kw>.15?'u':'';
+  setTxt('hvmV',pv==null?'–':pv.toFixed(1));setTxt('hvmA',I==null?'–':I.toFixed(1));setTxt('hvmKw',live&&d.kw!=null?d.kw.toFixed(2):'–');
+  $('hvmA').className=$('hvmKw').className=dir;
+  // blocks: ask for a fresh reading every 5 s while this page is open
+  if(live&&Date.now()-blkAsk>5000){blkAsk=Date.now();if(typeof blockReq!=='undefined')blockReq=true}
+  const key=live?(s.blocksAt||0)+':'+Math.floor(Date.now()/1000):'off';if(key!==blkDrawn){blkDrawn=key;drawBlocks(live)}
+  // temperatures and fan
+  const bt=live?batMaxT():null;row('hvmBat',tC(bt),bt==null?'':bt>=52?'bad':bt>=45?'warn':'');
+  row('hvmAir',tC(live&&s.bTemp?s.bTemp[0]:null));
+  const fan=live&&s.fan?s.fan[0]:null,fi=$('hvmFanI');row('hvmFan',fan==null?'–':Math.round(fan));fi.classList.toggle('on',fan!=null&&fan>.5);fi.style.setProperty('--fs2',(2.4-Math.min(100,fan||0)/100*2.05).toFixed(2)+'s');
+  const c=live?s.coolant:null;row('hvmCool',tC(c),c==null?'':c>=108?'bad':c>=100?'warn':'');
+  row('hvmV12',live&&s.v12!=null?s.v12.toFixed(1):'–',live&&s.v12!=null&&v12Bad(s.v12)?'bad':'');
+  document.querySelectorAll('#hvm .hvm-tu').forEach(e=>e.textContent=US()?'°F':'°C');
+}
+window.hvmUpd=hvmUpd;
+{const base=window.renderLive;window.renderLive=d=>{d=d||derive();base(d);hvmUpd(d)}}
+{const base=window.showTab;window.showTab=t=>{base(t);if(t==='hv'){blkAsk=0;blkDrawn=-1;hvmUpd()}}}
+setInterval(()=>{if(cur==='hv'&&!(running||mirror))hvmUpd()},3000);
+}
