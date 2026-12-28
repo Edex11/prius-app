@@ -6,13 +6,13 @@
       <div class="hvm-tt"><b>PRIUS</b><span>Gen3</span><em>HV MONITOR</em></div>
       <div class="hvm-tr">
         <div class="hvm-st"><svg class="ico" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15M5 19l7-7"/></svg><span id="hvmMode">Not connected</span></div>
+        <svg class="ico hvm-sig" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 9a14 14 0 0 1 19 0M5.500 12.300a9.500 9.500 0 0 1 13 0M8.600 15.600a5 5 0 0 1 6.800 0"/><circle cx="12" cy="19" r="1.300"/></svg>
         <b class="hvm-clk" id="hvmClock"></b>
       </div>
     </div>
 
     <!-- state of charge: a thick neon arc -->
     <div class="hvm-pn hvm-soc">
-      <span class="hvm-lbl">SOC</span>
       <div class="hvm-g">
         <svg viewBox="0 0 220 220" aria-hidden="true">
           <defs>
@@ -25,6 +25,7 @@
           <circle class="hvm-tip" id="hvmTip" r="7" cx="48.5" cy="171.5"/>
         </svg>
         <div class="hvm-soc-in">
+          <span class="hvm-lbl">SOC</span>
           <div class="hvm-big"><b id="hvmSoc">–</b><small>%</small></div>
           <div class="hvm-cells" id="hvmCells"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
@@ -70,12 +71,13 @@
 
     <!-- temperatures and the cooling fan -->
     <div class="hvm-side">
-      <div class="hvm-row" id="hvmRBat"><svg class="ico" viewBox="0 0 24 24"><path d="M10 13.600V5.500a2 2 0 0 1 4 0v8.100a4 4 0 1 1-4 0z"/><path d="M12 9v6"/></svg><span>Battery</span><b id="hvmBat">–</b><small class="hvm-tu">°C</small></div>
-      <div class="hvm-row" id="hvmRAir"><svg class="ico" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/></svg><span>Intake air</span><b id="hvmAir">–</b><small class="hvm-tu">°C</small></div>
+      <div class="hvm-row" id="hvmRBat"><svg class="ico" viewBox="0 0 24 24"><path d="M10 13.600V5.500a2 2 0 0 1 4 0v8.100a4 4 0 1 1-4 0z"/><path d="M12 9v6"/></svg><span>Batt</span><b id="hvmBat">–</b><small class="hvm-tu">°C</small></div>
       <div class="hvm-row" id="hvmRFan"><svg class="ico hvm-fan" id="hvmFanI" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.800"/><path d="M12 10.200C11 6 12.500 3 15 3.500c2 .4 1.800 3.300-1.300 6.600M13.600 12.900c4.100 1.300 6 4.100 4.300 6-1.400 1.500-4-.1-5.100-4.500M10.400 12.900c-3 3-6.300 3.200-6.900.8-.5-2 2.100-3.400 6.400-2.200"/></svg><span>Fan</span><b id="hvmFan">–</b><small>%</small></div>
+      <div class="hvm-row" id="hvmRInv"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"/><rect x="9.500" y="9.500" width="5" height="5" rx="1"/></svg><span>Inv.</span><b id="hvmInv">–</b><small class="hvm-tu">°C</small></div>
+      <div class="hvm-row" id="hvmRMg1"><svg class="ico" viewBox="0 0 24 24"><circle cx="8.500" cy="15.500" r="3"/><path d="M8.500 10.500v2M8.500 18.500v2M3.500 15.500h2M11.500 15.500h2M5 12l1.400 1.400M10.600 17.600L12 19M5 19l1.400-1.400M10.600 13.400L12 12"/><circle cx="17" cy="7" r="2.200"/><path d="M17 3v1.800M17 9.200V11M13 7h1.800M19.200 7H21"/></svg><span>MG1</span><b id="hvmMg1">–</b><small class="hvm-tu">°C</small></div>
+      <div class="hvm-row" id="hvmRMg2"><svg class="ico" viewBox="0 0 24 24"><circle cx="8.500" cy="15.500" r="3"/><path d="M8.500 10.500v2M8.500 18.500v2M3.500 15.500h2M11.500 15.500h2M5 12l1.400 1.400M10.600 17.600L12 19M5 19l1.400-1.400M10.600 13.400L12 12"/><circle cx="17" cy="7" r="2.200"/><path d="M17 3v1.800M17 9.200V11M13 7h1.800M19.200 7H21"/></svg><span>MG2</span><b id="hvmMg2">–</b><small class="hvm-tu">°C</small></div>
       <div class="hvm-row" id="hvmRCool"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v10M9 6h3M9 9h3"/><circle cx="12" cy="16.500" r="3.500"/><path d="M4 21c1.300 0 1.300-1 2.700-1s1.300 1 2.700 1 1.300-1 2.600-1 1.300 1 2.700 1 1.300-1 2.600-1 1.400 1 2.700 1"/></svg><span>Coolant</span><b id="hvmCool">–</b><small class="hvm-tu">°C</small></div>
       <div class="hvm-row" id="hvmR12"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M7 8V6h3v2M14 8V6h3v2M6.500 13.500h3M14.500 13.500h3M16 12v3"/></svg><span>12 V</span><b id="hvmV12">–</b><small>V</small></div>
-      <div class="hvm-row" id="hvmRSpr"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20V10M9 20V6M14 20V13M19 20V4"/></svg><span id="hvmMinL">Weakest</span><b id="hvmMin">–</b><small>V</small></div>
     </div>
   </div>
 </section>

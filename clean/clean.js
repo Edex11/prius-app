@@ -1,6 +1,6 @@
 Object.assign(TH,{"HV Monitor":"มอนิเตอร์ไฮบริด","HV":"HV","Block voltage (14)":"แรงดันแบตแต่ละก้อน (14)","Intake air":"อากาศเข้าแบต","Fan":"พัดลม","Engine coolant":"น้ำหล่อเย็นเครื่อง",
   "12 V battery":"แบตเตอรี่ 12 V","Weakest block":"ก้อนที่อ่อนที่สุด","Connect to read the 14 battery blocks.":"เชื่อมต่อเพื่ออ่านแบตเตอรี่ทั้ง 14 ก้อน",
-  "Reading the 14 battery blocks…":"กำลังอ่านแบตเตอรี่ 14 ก้อน…","Normal 40–80%":"ปกติ 40–80%","Weakest":"อ่อนสุด","Coolant":"น้ำหล่อเย็น","Gen 3":"Gen 3","SOC":"SOC","Engine":"เครื่องยนต์","Motor / inverter":"มอเตอร์ / อินเวอร์เตอร์","HV battery":"แบตเตอรี่ไฮบริด","HV MONITOR":"มอนิเตอร์ไฮบริด","Gen3":"Gen3","PRIUS":"PRIUS"});
+  "Reading the 14 battery blocks…":"กำลังอ่านแบตเตอรี่ 14 ก้อน…","Normal 40–80%":"ปกติ 40–80%","Weakest":"อ่อนสุด","Coolant":"น้ำหล่อเย็น","Gen 3":"Gen 3","SOC":"SOC","Batt":"แบต","Inv.":"อินเวอร์เตอร์","MG1":"MG1","MG2":"MG2","READY":"พร้อม","Engine":"เครื่องยนต์","Motor / inverter":"มอเตอร์ / อินเวอร์เตอร์","HV battery":"แบตเตอรี่ไฮบริด","HV MONITOR":"มอนิเตอร์ไฮบริด","Gen3":"Gen3","PRIUS":"PRIUS"});
 /* ---------------- Clean version: Home and More pages. Readings and connection come from the shared code above. ---------------- */
 Object.assign(TH,{"Home":"หน้าหลัก","More":"เพิ่มเติม","Charging":"กำลังชาร์จ","Using":"กำลังใช้","Not connected":"ยังไม่ได้เชื่อมต่อ","Try the demo":"ลองเดโม",
   "Turn the car to READY first.":"เปิดรถให้ขึ้น READY ก่อน","Charge":"ชาร์จ","Power":"กำลัง","Wheels":"ล้อ","Gauge":"เกจ","Bar":"แถบ","Graph":"กราฟ","Press and hold a small dial to change it: gauge, bar or graph":"กดค้างที่เกจเล็กเพื่อเปลี่ยน: เกจ แถบ หรือกราฟ","Small dials":"เกจเล็ก","Economy now":"ประหยัดตอนนี้","Running on electricity":"วิ่งด้วยไฟฟ้า","Braking charges the battery":"เบรกกำลังชาร์จแบตเตอรี่",
@@ -311,19 +311,18 @@ function row(id,val,cls){setTxt(id,val);const r=$(id).parentNode;r.classList.tog
 function drawBlocks(live){
   const a=live&&s.blocks&&s.blocks.length===14?s.blocks:null,note=$('hvmNote'),dl=$('hvmDl');
   if(!a){bars.classList.add('wait');B.forEach(b=>{b.className='hvm-b';b.style.removeProperty('--h')});setTxt('hvmDelta','–');dl.className='hvm-dl';
-    [...$('hvmAx').children].forEach(e=>e.textContent='');note.textContent=T(live?'Reading the 14 battery blocks…':'Connect to read the 14 battery blocks.');row('hvmMin','–');setTxt('hvmMinL',T('Weakest'));return}
+    [...$('hvmAx').children].forEach(e=>e.textContent='');note.textContent=T(live?'Reading the 14 battery blocks…':'Connect to read the 14 battery blocks.');return}
   bars.classList.remove('wait');
   const mn=Math.min(...a),mx=Math.max(...a),lo=Math.floor((mn-.06)/.2)*.2,span=Math.max(.6,Math.ceil((mx+.06-lo)/.2)*.2),il=a.indexOf(mn),ih=a.indexOf(mx),d=mx-mn;
   [...$('hvmAx').children].forEach((e,i)=>e.textContent=(lo+span*(3-i)/3).toFixed(2));
   B.forEach((b,i)=>{b.style.setProperty('--h',(Math.max(.02,(a[i]-lo)/span)*100).toFixed(1)+'%');b.className='hvm-b'+(i===il&&d>.05?' lo':i===ih&&d>.05?' hi':'');b.firstChild.textContent=a[i].toFixed(2)});
   setTxt('hvmDelta',d.toFixed(2));dl.className='hvm-dl '+(d<.3?'ok':d<.6?'mid':'bad');
-  row('hvmMin',mn.toFixed(2),d>=.6?'bad':d>=.3?'warn':'');setTxt('hvmMinL',T('Weakest')+' #'+String(il+1).padStart(2,'0'));
   const ago=Math.max(0,Math.round((Date.now()-(s.blocksAt||Date.now()))/1000));
-  note.textContent=LANG==='th'?`อัปเดต ${ago} วินาทีที่แล้ว · ต่างกันมากสุด ${d.toFixed(2)} V`:`Updated ${ago} s ago · spread ${d.toFixed(2)} V (under 0.30 V is healthy at rest)`}
+  const wk=String(il+1).padStart(2,'0');note.textContent=LANG==='th'?`ก้อนอ่อนสุด #${wk} ${mn.toFixed(2)} V · อัปเดต ${ago} วินาทีที่แล้ว`:`Weakest #${wk} ${mn.toFixed(2)} V · updated ${ago} s ago · under 0.30 V spread is healthy at rest`}
 function hvmUpd(d){
   if(cur!=='hv')return;const live=!!(running||mirror);document.body.classList.toggle('live',live);d=d||derive();
-  const m=live?(HM_MODE[d.flow.mode]||HM_MODE.READY):['Not connected','mut'],mc='var(--'+(m[1]==='mut'?(live?'cyan':'elec'):m[1])+')';
-  $('hvm').style.setProperty('--mc',mc);setTxt('hvmMode',T(m[0]));
+  const m=live?(HM_MODE[d.flow.mode]||HM_MODE.READY):['Not connected','mut'],mc='var(--'+(m[1]==='mut'?(live?'regen':'elec'):m[1])+')';
+  $('hvm').style.setProperty('--mc',mc);setTxt('hvmMode',T(live&&m===HM_MODE.READY?'READY':m[0]));
   // charge
   const soc=live&&s.soc!=null?s.soc:null,f=soc==null?0:Math.max(0,Math.min(1,soc/100));
   setTxt('hvmSoc',soc==null?'–':soc.toFixed(1));arc.style.strokeDasharray=arcG.style.strokeDasharray=(f*100).toFixed(2)+' 1000';
@@ -344,7 +343,11 @@ function hvmUpd(d){
   const key=live?(s.blocksAt||0)+':'+Math.floor(Date.now()/1000):'off';if(key!==blkDrawn){blkDrawn=key;drawBlocks(live)}
   // temperatures and fan
   const bt=live?batMaxT():null;row('hvmBat',tC(bt),bt==null?'':bt>=52?'bad':bt>=45?'warn':'');
-  row('hvmAir',tC(live&&s.bTemp?s.bTemp[0]:null));
+  // inverter and motor temperatures (Gen 3 hybrid ECU 7E2: 2170/2171 inverters, 2161/2162 MG1/MG2)
+  const mt=live&&s.mgT?s.mgT:null,inv=mt&&(mt[0]!=null||mt[1]!=null)?Math.max(mt[0]??-99,mt[1]??-99):null;
+  row('hvmInv',tC(inv),inv==null?'':inv>=85?'bad':inv>=70?'warn':'');
+  row('hvmMg1',tC(mt?mt[2]:null),mt&&mt[2]!=null?(mt[2]>=140?'bad':mt[2]>=115?'warn':''):'');
+  row('hvmMg2',tC(mt?mt[3]:null),mt&&mt[3]!=null?(mt[3]>=140?'bad':mt[3]>=115?'warn':''):'');
   const fan=live&&s.fan?s.fan[0]:null,fi=$('hvmFanI');row('hvmFan',fan==null?'–':Math.round(fan));fi.classList.toggle('on',fan!=null&&fan>.5);fi.style.setProperty('--fs2',(2.4-Math.min(100,fan||0)/100*2.05).toFixed(2)+'s');
   const c=live?s.coolant:null;row('hvmCool',tC(c),c==null?'':c>=108?'bad':c>=100?'warn':'');
   row('hvmV12',live&&s.v12!=null?s.v12.toFixed(1):'–',live&&s.v12!=null&&v12Bad(s.v12)?'bad':'');
@@ -352,6 +355,18 @@ function hvmUpd(d){
 }
 function hvmClk(){const n=new Date();setTxt('hvmClock',String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'))}
 setInterval(()=>{if(cur==='hv')hvmClk()},15000);
+// read the inverter and MG temperatures every 10 s while connected (the phone that talks to the car shares them with the head unit)
+LIVE_KEYS.push('mgT');
+const P_T1=b=>{const v=b[0]-40;return v>-30&&v<180?[v]:null};
+let mgBusy=false,mgAt=0;
+async function readMG(){
+  if(!running||mirror||mgBusy||Date.now()-mgAt<10000)return;mgAt=Date.now();
+  if(isDemo){const l=Math.min(1,Math.abs(s.current||0)/60),c=s.coolant??40;s.mgT=[Math.round(34+l*14),Math.round(35+l*16),Math.round(Math.min(60,c)+4+l*10),Math.round(Math.min(60,c)+9+l*14)];return}
+  if(!elm)return;mgBusy=true;
+  try{const o=[];for(const c of['2170','2171','2161','2162']){await rdArr('t'+c,'7E2',c,P_T1);o.push(s['t'+c]?s['t'+c][0]:null)}
+    s.mgT=o.some(v=>v!=null)?o:null}finally{mgBusy=false}
+}
+setInterval(readMG,2000);
 window.hvmUpd=hvmUpd;
 {const base=window.renderLive;window.renderLive=d=>{d=d||derive();base(d);hvmUpd(d)}}
 {const base=window.showTab;window.showTab=t=>{base(t);if(t==='hv'){blkAsk=0;blkDrawn=-1;hvmUpd()}}}
