@@ -297,7 +297,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{HR.key=''
 /* ============ HV MONITOR: charge, the X-ray Prius with its energy flow, power, the 14 blocks, temperatures, and the last 10 minutes of each ============ */
 HM_PAGE.hv='HV Monitor';
 Object.assign(TH,{"Batt":"แบตเตอรี่","Fan":"พัดลมแบต","Inverter":"อินเวอร์เตอร์","MG1 motor":"มอเตอร์ MG1","MG2 motor":"มอเตอร์ MG2","Charging":"ชาร์จ","Using":"ใช้ไฟ","Battery charge":"ระดับแบตเตอรี่","Battery power":"กำลังแบตเตอรี่",
-  "Block difference":"ความต่างระหว่างก้อน","Even":"สมดุล","Check when parked":"เช็กตอนจอด","Uneven":"ไม่สมดุล","Last 10 minutes":"10 นาทีล่าสุด","Collecting":"กำลังเก็บข้อมูล","No reading from the car yet.":"ยังไม่มีค่าจากรถ"});
+  "Block difference":"ความต่างระหว่างก้อน","Even":"สมดุล","Check when parked":"เช็กตอนจอด","Uneven":"ไม่สมดุล","Last 10 minutes":"10 นาทีล่าสุด","Collecting":"กำลังเก็บข้อมูล","No reading from the car yet.":"ยังไม่มีค่าจากรถ","Battery blocks":"แบตแต่ละก้อน","Voltage":"แรงดัน","Resistance":"ความต้านทาน","All normal":"ปกติทั้งหมด","Nothing to check":"ไม่มีอะไรต้องเช็ก","Tap for what to do":"แตะดูวิธีแก้","Waiting for readings":"กำลังรอค่าจากรถ","Reading block resistance…":"กำลังอ่านความต้านทาน…"});
 {
 const X=$('hvmX'),HV=$('hvm'),arc=$('hvmArcP'),arcG=document.querySelector('#hvm .hvm-arc.g'),bars=$('hvmBars'),side=$('hvmSide'),dt=$('hvmDt');
 const F=c=>c==null?null:US()?c*9/5+32:c,TU=()=>US()?'°F':'°C',live=()=>!!(running||mirror),mg=i=>s.mgT?s.mgT[i]:null;
@@ -323,16 +323,17 @@ const rows={};LIST.forEach(k=>{const e=side.querySelector(`[data-k=${k}]`);rows[
 bars.innerHTML=Array.from({length:14},(_,i)=>`<button type="button" class="hvm-b" data-i="${i}" aria-label="Block ${i+1}"><i></i><span>${String(i+1).padStart(2,'0')}</span></button>`).join('');
 const B=[...bars.children],put=(e,t)=>{if(e.textContent!==t)e.textContent=t},cls=(e,c)=>{if(e.className!==c)e.className=c};
 {const c=document.createElement('b');c.id='hvmClock';$('pgT').after(c)}
-let blkAsk=0,pick=-1,open=null,hist10=[],histAt=0;
+let blkAsk=0,pick=-1,open=null,view='v',hist10=[],histAt=0;
 
 /* ---- last 10 minutes of every reading, one point each 5 s, collected on any page ---- */
 function keep(){const n=Date.now();if(!live()){if(hist10.length&&n-hist10[hist10.length-1].t>6e5)hist10=[];return}if(n-histAt<5000)return;histAt=n;
   const o={t:n};for(const k in R)o[k]=R[k].g();hist10.push(o);while(hist10.length&&n-hist10[0].t>6e5)hist10.shift()}
 function detail(){if(!open)return;const r=R[open],on=live(),v=on?r.g():null,l=lvl(open,v);
-  put($('hvmDn'),T(r.n));put($('hvmDvv'),show(open,v));put($('hvmDu'),r.t?TU():r.u);$('hvmDvv').parentNode.className='hvm-dv '+l;put($('hvmDm'),r.m[LANG==='th'?1:0]);
+  put($('hvmDn'),T(r.n));put($('hvmDvv'),show(open,v));put($('hvmDu'),r.t?TU():r.u);$('hvmDvv').parentNode.className='hvm-dv '+l;put($('hvmDm'),r.m[LANG==='th'?1:0]);{const a=l&&DO[open]&&!(open==='dv'&&Math.abs(s.current||0)>15)?DO[open][LANG==='th'?1:0]:'';put($('hvmDa'),a);$('hvmDa').hidden=!a;$('hvmDa').className='hvm-da '+l}
   const P=hist10.filter(o=>o[open]!=null).map(o=>[o.t,r.t?F(o[open]):o[open]]),A=$('hvmDs').querySelector('.ar'),N=$('hvmDs').querySelector('.ln');
-  if(P.length<2){A.setAttribute('d','');N.setAttribute('d','');put($('hvmDmx'),'');put($('hvmDmn'),'');put($('hvmDw'),T(v==null?'No reading from the car yet.':'Collecting'));return}
+  if(P.length<2){$('hvmDs').querySelectorAll('path').forEach(e=>e.setAttribute('d',''));A.setAttribute('d','');N.setAttribute('d','');put($('hvmDmx'),'');put($('hvmDmn'),'');put($('hvmDw'),T(v==null?'No reading from the car yet.':'Collecting'));return}
   let a=Math.min(...P.map(p=>p[1])),b=Math.max(...P.map(p=>p[1]));const least=open==='dv'?.2:open==='v12'?1:4,pad=Math.max(0,(least-(b-a))/2),mx=b,mn=a;a-=pad;b+=pad;
+  const lim=(c,x)=>{x=x==null?null:r.t?F(x):x;$('hvmDs').querySelector(c).setAttribute('d',x!=null&&x>a&&x<b?'M0 '+(112-(x-a)/(b-a)*104).toFixed(1)+'H300':'')};lim('.lw',r.w);lim('.lb',r.b);
   const t0=P[0][0],t1=Math.max(t0+1,P[P.length-1][0]),d=P.map((p,i)=>(i?'L':'M')+((p[0]-t0)/(t1-t0)*300).toFixed(1)+' '+(112-(p[1]-a)/(b-a)*104).toFixed(1)).join('');
   N.setAttribute('d',d);A.setAttribute('d',d+'L300 120L0 120Z');const f=r.f||0;put($('hvmDmx'),mx.toFixed(f));put($('hvmDmn'),mn.toFixed(f)===mx.toFixed(f)?'':mn.toFixed(f));
   const mins=Math.round((t1-t0)/6e4);put($('hvmDw'),mins>=10?T('Last 10 minutes'):LANG==='th'?(mins<1?'ไม่ถึง 1 นาทีล่าสุด':mins+' นาทีล่าสุด'):mins<1?'Last few seconds':mins===1?'Last minute':'Last '+mins+' minutes')}
@@ -341,18 +342,56 @@ function openK(k){open=k&&k!==open?k:null;dt.hidden=!open;LIST.forEach(x=>rows[x
 HV.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='hvmGo'){$('btnConnect').click();return}
   if(b.id==='hvmDx'){openK(null);return}
+  if(b.dataset.n){const i=NAV.indexOf(open);openK(NAV[(i+ +b.dataset.n+NAV.length)%NAV.length]);return}
+  if(b.dataset.v){view=b.dataset.v;HV.querySelectorAll('.hvm-sg button').forEach(x=>x.setAttribute('aria-pressed',x===b));blocks(live());return}
   if(b.dataset.i!=null){pick=pick===+b.dataset.i?-1:+b.dataset.i;blocks(live());return}
   if(b.dataset.k)openK(b.dataset.k)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open&&cur==='hv')openK(null)});
 
+/* what to do when a reading is yellow or red */
+const DO={bat:['Clear the vent beside the rear seat and cool the cabin with the A/C.','เอาของที่บังช่องลมข้างเบาะหลังออก และเปิดแอร์ให้ห้องโดยสารเย็น'],
+ inv:['Drive gently and let it cool. If it comes back, have the inverter pump and coolant checked.','ขับเบาๆ ให้เย็นลง ถ้าเป็นอีกให้เช็กปั๊มและน้ำหล่อเย็นอินเวอร์เตอร์'],
+ mg1:['Drive gently and let it cool. If it turns red, stop somewhere safe.','ขับเบาๆ ให้เย็นลง ถ้าเป็นสีแดงให้จอดในที่ปลอดภัย'],
+ mg2:['Ease off the accelerator and let it cool. If it turns red, stop somewhere safe.','ผ่อนคันเร่งให้เย็นลง ถ้าเป็นสีแดงให้จอดในที่ปลอดภัย'],
+ cool:['Ease off. If it turns red, stop somewhere safe. Do not open the coolant cap while it is hot.','ผ่อนคันเร่ง ถ้าเป็นสีแดงให้จอดในที่ปลอดภัย อย่าเปิดฝาหม้อน้ำตอนร้อน'],
+ v12:['Have the 12 V battery and its charging checked.','ให้ช่างเช็กแบต 12 V และระบบชาร์จ'],
+ dv:['Check again when parked in READY. If it is still uneven, have the battery tested.','เช็กอีกครั้งตอนจอดและขึ้น READY ถ้ายังไม่สมดุลให้ช่างตรวจแบต'],
+ soc:['Stay in READY. The engine starts by itself to charge.','เปิด READY ไว้ เครื่องยนต์จะติดเองเพื่อชาร์จ']};
+const NAV=[...LIST,'soc','kw','dv'];
+/* one answer to "is anything wrong?": the worst reading right now. Block difference only counts at rest, it always grows under load */
+function verdict(on){
+  const e=$('hvmOk'),got=LIST.filter(k=>R[k].g()!=null),L=[...LIST,...(Math.abs(s.current||0)<=15?['dv']:[])].map(k=>[k,lvl(k,R[k].g())]),x=L.find(a=>a[1]==='bad')||L.find(a=>a[1]==='warn');
+  cls(e,'hvm-ok '+(!on||!got.length?'off':x?x[1]:'good'));e.disabled=!(on&&x);if(on&&x)e.dataset.k=x[0];else delete e.dataset.k;
+  if(!on){put($('hvmOkT'),'');put($('hvmOkS'),'');return}
+  if(!got.length){put($('hvmOkT'),T('Waiting for readings'));put($('hvmOkS'),'');return}
+  if(x){const r=R[x[0]],v=r.g();put($('hvmOkT'),T(r.n)+' '+show(x[0],v)+' '+(r.t?TU():r.u));put($('hvmOkS'),T('Tap for what to do'));return}
+  put($('hvmOkT'),got.length===LIST.length?T('All normal'):LANG==='th'?`ปกติ ${got.length} จาก ${LIST.length} ค่า`:`${got.length} of ${LIST.length} normal`);
+  put($('hvmOkS'),got.length===LIST.length?T('Nothing to check'):LANG==='th'?'ค่าอื่นรถยังไม่ส่งมา':'No answer for the rest')}
+/* battery power over the last 10 minutes: blue above the line is used, green below is charged */
+function trend(){
+  const P=hist10.filter(o=>o.kw!=null),U=$('hvmTu'),C=$('hvmTc'),ok=P.length>2;
+  put($('hvmTrL'),ok?(()=>{const m=Math.round((P[P.length-1].t-P[0].t)/6e4);return LANG==='th'?(m<1?'กำลังไฟ':`กำลังไฟ ${m} นาที`):(m<1?'Power':`Power, last ${m} min`)})():T(live()?'Collecting':''));
+  if(!ok){U.setAttribute('d','');C.setAttribute('d','');return}
+  const t0=P[0].t,w=P[P.length-1].t-t0,mx=Math.max(5,...P.map(o=>Math.abs(o.kw))),f=g=>'M0 40'+P.map(o=>'L'+((o.t-t0)/w*200).toFixed(1)+' '+(40-g(o.kw)/mx*38).toFixed(1)).join('')+'L200 40Z';
+  U.setAttribute('d',f(v=>Math.max(0,v)));C.setAttribute('d',f(v=>Math.min(0,v)))}
+/* internal resistance of each block: a worn block has a clearly higher bar */
+function resist(on){
+  const a=on&&s.ir&&s.ir.length===14?s.ir:null,ax=[...$('hvmAx').children],pk=$('hvmPick'),th=LANG==='th';cls($('hvmDl'),'hvm-dl hide');
+  if(!a){cls(bars,'hvm-bars wait');B.forEach(b=>cls(b,'hvm-b'));ax.forEach(e=>put(e,''));put(pk,T(on?'Reading block resistance…':'Connect to read the 14 battery blocks.'));return}
+  cls(bars,'hvm-bars');const mx=Math.max(...a),av=a.reduce((x,y)=>x+y)/14,ih=a.indexOf(mx),top=Math.max(20,Math.ceil(mx*1.1/10)*10),k=pick>=0?pick:ih,df=Math.round((a[k]/av-1)*100);
+  ax.forEach((e,i)=>put(e,String(Math.round(top*(2-i)/2))));bars.style.setProperty('--avg',(av/top*100).toFixed(1));
+  B.forEach((b,i)=>{b.style.setProperty('--h',(a[i]/top).toFixed(3));cls(b,'hvm-b'+(a[i]>av*1.25?' lo':'')+(i===pick?' on':''))});
+  const h=(pick>=0?(th?'ก้อน ':'Block '):'<span class="w">'+(th?'สูงสุด ':'Highest ')+'</span>')+`<b>${String(k+1).padStart(2,'0')}</b>  <b>${a[k]} mΩ</b><span class="x">, ${Math.abs(df)}% ${df<0?(th?'ต่ำกว่าเฉลี่ย':'below average'):(th?'สูงกว่าเฉลี่ย':'above average')}</span>`;
+  if(pk.innerHTML!==h)pk.innerHTML=h}
 function blocks(on){
+  if(view==='r')return resist(on);
   const a=on&&s.blocks&&s.blocks.length===14?s.blocks:null,ax=[...$('hvmAx').children],pk=$('hvmPick'),th=LANG==='th';
   if(!a){cls(bars,'hvm-bars wait');B.forEach(b=>cls(b,'hvm-b'));ax.forEach(e=>put(e,''));put($('hvmDelta'),'–');put($('hvmVerd'),'');cls($('hvmDl'),'hvm-dl');put(pk,T(on?'Reading the 14 battery blocks…':'Connect to read the 14 battery blocks.'));return}
   cls(bars,'hvm-bars');const mn=Math.min(...a),mx=Math.max(...a),av=a.reduce((x,y)=>x+y)/14,d=Math.round((mx-mn)*100)/100,il=a.indexOf(mn),lo=Math.floor((mn-.15)/.2)*.2,sp=Math.max(.8,Math.ceil((mx+.03-lo)/.2-1e-6)*.2);
   ax.forEach((e,i)=>put(e,(lo+sp*(2-i)/2).toFixed(1)));bars.style.setProperty('--avg',((av-lo)/sp*100).toFixed(1));
   B.forEach((b,i)=>{b.style.setProperty('--h',Math.max(.03,(a[i]-lo)/sp).toFixed(3));cls(b,'hvm-b'+(i===il&&d>=.1?' lo':'')+(i===pick?' on':''))});
-  const load=Math.abs(s.current||0)>15;put($('hvmDelta'),d.toFixed(2));put($('hvmVerd'),T(d<.3?'Even':load?'Check when parked':'Uneven'));cls($('hvmDl'),'hvm-dl '+(d<.3?'ok':load||d<.6?'mid':'bad'));
-  const k=pick>=0?pick:il,df=a[k]-av,no=String(k+1).padStart(2,'0'),h=(pick>=0?(th?'ก้อน ':'Block '):(th?'อ่อนสุด ':'Weakest '))+`<b>${no}</b>  <b>${a[k].toFixed(2)} V</b><span class="x">, ${Math.abs(df).toFixed(2)} V ${df<0?(th?'ต่ำกว่าเฉลี่ย':'below average'):(th?'สูงกว่าเฉลี่ย':'above average')}</span>`;
+  const load=Math.abs(s.current||0)>15;put($('hvmDelta'),d.toFixed(2));put($('hvmVerd'),T(d<.3?'Even':load?'Check when parked':'Uneven'));cls($('hvmDl'),'hvm-dl '+(d<.3?'ok':load?'':d<.6?'mid':'bad'));
+  const k=pick>=0?pick:il,df=a[k]-av,no=String(k+1).padStart(2,'0'),h=(pick>=0?(th?'ก้อน ':'Block '):'<span class="w">'+(th?'อ่อนสุด ':'Weakest ')+'</span>')+`<b>${no}</b>  <b>${a[k].toFixed(2)} V</b><span class="x">, ${Math.abs(df).toFixed(2)} V ${df<0?(th?'ต่ำกว่าเฉลี่ย':'below average'):(th?'สูงกว่าเฉลี่ย':'above average')}</span>`;
   if(pk.innerHTML!==h)pk.innerHTML=h}
 
 function hvmUpd(d){
@@ -368,7 +407,7 @@ function hvmUpd(d){
   const dir=kw==null?'':kw<-.5?'c':kw>.5?'u':'';put($('hvmKw'),kw==null?'–':kw.toFixed(1));cls($('hvmKw'),dir);put($('hvmV'),on&&s.packV?s.packV.toFixed(1):'–');put($('hvmA'),on&&s.current!=null?s.current.toFixed(1):'–');
   cls($('hvmBar'),kw!=null&&kw<0?'c':'');$('hvmBar').style.transform='scaleX('+Math.sqrt(Math.min(1,Math.abs(kw||0)/30)).toFixed(3)+')';   // marks at 5 and 20 kW, full at 30
   if(on&&Date.now()-blkAsk>5000){blkAsk=Date.now();blockReq=true}
-  blocks(on);
+  blocks(on);verdict(on);trend();
   LIST.forEach(k=>{const v=on?R[k].g():null,r=R[k],q=rows[k];put(q.b,show(k,v));put(q.u,r.t?TU():r.u);q.e.classList.toggle('none',v==null);['warn','bad'].forEach(c=>q.e.classList.toggle(c,lvl(k,v)===c));
     if(v!=null)q.e.style.setProperty('--p',Math.max(0,Math.min(100,(v-r.lo)/(r.hi-r.lo)*100)).toFixed(1)+'%')});
   detail()}
