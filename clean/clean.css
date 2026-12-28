@@ -583,3 +583,15 @@ html[data-lite] .hvx-ln .fx{animation-duration:2s}html[data-lite] .hvm-arc.g{dis
 @media(orientation:landscape) and (max-width:819px){.hvx{width:min(100%,520px);margin:0 auto}}
 
 @media(max-width:380px){header #hdCar{height:38px}}
+
+/* energy flow, one engine for Home and the HV Monitor. Colour says where the energy comes from: amber engine, blue battery, green braking */
+.flc{position:absolute;pointer-events:none;z-index:3}
+.hm-side,.hvc{position:relative}
+.fs .d,.fs .w,.hs .d,.hs .p,.hs .w,.ha,.hvx-ln .fx{visibility:hidden!important;animation:none!important}
+.hm-flow .fl{stroke-width:9}
+.hm-flow text.kw{font-weight:600;font-size:16px;fill:var(--elec)}.hm-flow text.kw.e{fill:var(--fuel)}.hm-flow[data-b="-1"] text.kw.b{fill:var(--regen)}
+.hvx-n{position:absolute;z-index:4;margin:0;display:flex;align-items:baseline;gap:7px;white-space:nowrap;font-size:clamp(14px,1.45vw,18px);color:var(--mut);opacity:0;transition:opacity .4s;pointer-events:none;font-variant-numeric:tabular-nums}
+.hvx-n.on{opacity:1}.hvx-n b{font-weight:600;font-size:1.25em;color:var(--tx)}.hvx-n.e b{color:var(--fuel)}.hvx-n.w.c b{color:var(--regen)}
+.hvx-n.e{left:1%;top:14%}.hvx-n.w{left:39%;top:88%}
+@media(orientation:portrait),(max-width:819px){.hvx-n.e{left:4%;top:1%}.hvx-n.w{top:87%}}
+@media(orientation:landscape) and (min-width:820px) and (max-height:640px){.hvx-n.e{top:5%}}

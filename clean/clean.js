@@ -189,6 +189,51 @@ function waterStep(now){WT.raf=0;const c=document.querySelector('.ht[data-kind=w
 function waterGo(){if(!WT.raf)WT.raf=requestAnimationFrame(waterStep)}
 document.addEventListener('visibilitychange',waterGo);
 /* the Prius in the middle: battery at the back, engine at the front, and the energy running through the car itself */
+/* ---- energy flow ----
+   flowKw: how much energy moves on each leg, in kW. b = battery (+ out, - in), measured. e = engine, estimated from the air it breathes. w = wheels = both together.
+   Flow: draws glowing streams along the existing SVG paths. More power = more, bigger and faster; everything eases, nothing jumps. */
+function flowKw(d,on){
+  const w=on?d.flow:{E:0,B:0,W:0},kw=on&&d.kw!=null?d.kw:null,en=on&&s.rpm>400&&s.maf!=null?s.maf*1.1:null,b=w.B?(kw==null?4*w.B:w.B*Math.max(.4,Math.abs(kw))):0,e=w.E?Math.max(.8,en==null?5:en):0;
+  const W=!w.W?0:w.W<0?Math.min(-.4,kw??-4):Math.max(.6,e+b);
+  return{b,e,w:W,en:w.E?en:null,known:kw!=null,share:e<=0?0:b>0?e/(e+b):1,brake:w.W<0}}
+const FL_C={e:['255,171,46','255,226,160'],b:['60,160,255','190,226,255'],r:['50,235,140','190,255,215']},FL_S={};
+function flSprite(k){if(FL_S[k])return FL_S[k];const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32),[a,h]=FL_C[k];
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.16,`rgba(${h},1)`);g.addColorStop(.34,`rgba(${a},.75)`);g.addColorStop(.62,`rgba(${a},.2)`);g.addColorStop(1,`rgba(${a},0)`);x.fillStyle=g;x.fillRect(0,0,64,64);return FL_S[k]=c}
+const flows=[];let flRaf=0,flAt=0;
+function Flow(svg,host,legs,show){   // legs: {b:path,e:path,w:path}, each path runs from its source to where it goes
+  const c=document.createElement('canvas');c.className='flc';c.setAttribute('aria-hidden','true');host.append(c);
+  const o={svg,host,c,x:c.getContext('2d'),show,L:Object.entries(legs).filter(a=>a[1]).map(([k,p])=>({k,p,v:0,t:0,ph:Math.random()*50})),f:{share:0,brake:false},key:''};flows.push(o);return o}
+function flMeasure(o){   // paths to points, only when the size or place changed
+  const a=o.svg.getBoundingClientRect(),h=o.host.getBoundingClientRect(),key=[a.left-h.left,a.top-h.top,a.width,a.height].map(Math.round).join();if(o.key===key)return a.width>0;if(!a.width)return false;o.key=key;
+  const pad=24,r=Math.min(2,devicePixelRatio||1),m=o.svg.getScreenCTM(),ox=a.left-pad,oy=a.top-pad;o.r=r;o.k=m.a;o.w=a.width+pad*2;o.h=a.height+pad*2;
+  o.c.width=Math.round(o.w*r);o.c.height=Math.round(o.h*r);Object.assign(o.c.style,{left:ox-h.left-o.host.clientLeft+'px',top:oy-h.top-o.host.clientTop+'px',width:o.w+'px',height:o.h+'px'});
+  for(const l of o.L){const n=l.p.getTotalLength(),N=Math.max(8,Math.ceil(n*m.a/3));l.P=[];for(let i=0;i<=N;i++){const q=l.p.getPointAtLength(n*i/N);l.P.push([q.x*m.a+m.e-ox,q.y*m.d+m.f-oy])}l.n=n*m.a}
+  return true}
+const flPt=(l,d)=>{const f=Math.max(0,Math.min(l.P.length-1.001,d/l.n*(l.P.length-1))),i=f|0,u=f-i,a=l.P[i],b=l.P[i+1];return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]};
+function flDraw(o,dt,lite,calm){
+  const x=o.x,z=Math.max(.7,Math.min(1.5,o.big?o.k*1.9:o.k*.95));x.setTransform(o.r,0,0,o.r,0,0);x.clearRect(0,0,o.w,o.h);x.globalCompositeOperation='lighter';x.lineCap=x.lineJoin='round';let busy=false;
+  for(const l of o.L){l.v+=(l.t-l.v)*Math.min(1,dt*3.2);if(Math.abs(l.v)<.06&&!l.t){l.v=0;continue}busy=true;
+    const a=Math.min(1,Math.sqrt(Math.abs(l.v)/28)),vis=Math.min(1,Math.abs(l.v)/.35),fwd=l.v>=0,f=o.f,main=l.k==='e'?'e':f.brake?'r':l.k==='b'?(fwd?'b':f.share>0?'e':'r'):f.share>.5?'e':'b';
+    const gap=(46-20*a)*z,tail=(16+20*a)*z,size=(8+8*a)*z;l.ph+=dt*(calm?26:34+150*a)*z*(fwd?1:-1)/gap;   // counted in packets, so a change of spacing never makes them jump
+    // the stream itself: a soft lit ribbon, wider with more power
+    x.beginPath();l.P.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.strokeStyle=`rgba(${FL_C[main][0]},${(.16+.16*a)*vis})`;x.lineWidth=(7+7*a)*z;x.stroke();x.strokeStyle=`rgba(${FL_C[main][0]},${(.35+.25*a)*vis})`;x.lineWidth=(2+1.6*a)*z;x.stroke();
+    // packets of energy with a tail; on the wheels leg their colours mix in the same share as the two sources
+    const i0=Math.floor(-l.ph-tail/gap),i1=Math.ceil((l.n+tail)/gap-l.ph),st=lite?3:7;
+    for(let i=i0;i<=i1;i++){const h=(i+l.ph)*gap;if(h<-tail||h>l.n+tail)continue;
+      const u=((i*.618034)%1+1)%1,kind=l.k==='w'&&!f.brake?(u<f.share?'e':'b'):main,sp=flSprite(kind);
+      for(let j=st-1;j>=0;j--){const q=h-(fwd?1:-1)*tail*j/st;if(q<0||q>l.n)continue;const e=Math.min(1,q/(10*z),(l.n-q)/(10*z)),k=1-j/st,r=size*(.45+.55*k)*(.6+.4*e),p=flPt(l,q);x.globalAlpha=vis*k*k*(.25+.75*e);x.drawImage(sp,p[0]-r,p[1]-r,r*2,r*2)}}
+    x.globalAlpha=1}
+  return busy}
+function flLoop(t){flRaf=0;if(document.hidden)return;const lite=document.documentElement.hasAttribute('data-lite'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,dt=Math.min(.1,(t-flAt)/1000);let busy=false;
+  if(t-flAt>=(lite?62:30)){flAt=t;for(const o of flows){if(!o.show()){o.idle=1;continue}
+      if(flMeasure(o))busy=flDraw(o,dt,lite,calm)||busy}}else busy=true;
+  if(busy)flRaf=requestAnimationFrame(flLoop)}
+function flowSet(o,f){o.f=f;for(const l of o.L)l.t=f[l.k];if(!flRaf&&!document.hidden){flAt=performance.now()-31;flRaf=requestAnimationFrame(flLoop)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!flRaf&&flows.length){flAt=performance.now();flRaf=requestAnimationFrame(flLoop)}});
+const flHome=Flow($('hmFlow'),document.querySelector('.hm-side'),{b:document.querySelector('#hmFlow .fs.b .d'),e:document.querySelector('#hmFlow .fs.e .d')},()=>cur==='home'&&!carHome());
+const flHero=Flow(document.querySelector('.hvc svg'),document.querySelector('.hvc'),{b:document.querySelector('.hvc .hs.b .d'),e:document.querySelector('.hvc .hs.e .d'),w:document.querySelector('.hvc .hs.s .d')},()=>cur==='home'&&carHome());
+const flHv=Flow(document.querySelector('.hvx-ln'),$('hvmX'),{b:document.querySelector('.hvx-ln .b'),e:document.querySelector('.hvx-ln .e'),w:document.querySelector('.hvx-ln .w')},()=>cur==='hv');flHv.big=flHero.big=true;
+const kwT=v=>{v=Math.abs(v);return(v<9.95?v.toFixed(1):String(Math.round(v)))+' kW'};
 function heroUpd(d,live,m,kw,fw){const v=$('hv');v.dataset.b=fw.B;v.dataset.e=fw.E;v.dataset.w=fw.W?1:0;v.dataset.r=live&&kw<-.15&&fw.W?1:0;
   setTxt('hvSpd',live&&s.speed!=null?fSpd(s.speed):'');setTxt('hvU',US()?'mph':'km/h');setTxt('hvDo',T(m[0]));setTxt('hvPt',T(live&&kw<-.15?'Charging':'Power'));setTxt('hvKw',live&&d.kw!=null?Math.abs(kw).toFixed(1):'–');
   v.style.setProperty('--mc','var(--'+(m[1]==='mut'?(live?'cyan':'elec'):m[1])+')');setTxt('hvSoc',live&&s.soc!=null?Math.round(s.soc)+'%':'');
@@ -222,6 +267,7 @@ function homeUpd(d){
   $('fpB').style.strokeDasharray=(live&&s.soc!=null?s.soc:0)+' 200';$('fpE').style.strokeDasharray=(live&&s.rpm>400?Math.min(100,s.rpm/50):0)+' 200';
   {const ws=Math.max(.45,Math.min(5,60/Math.max(10,Math.round((s.speed||0)/15)*15))).toFixed(2)+'s',fs=[1.3,.95,.65,.42][Math.min(3,Math.floor(Math.abs(kw)/5))]+'s';   // in steps, so the motion doesn't jump at every reading
     if(F.__w!==ws){F.__w=ws;F.style.setProperty('--ws',ws)}if(F.__f!==fs){F.__f=fs;F.style.setProperty('--fs',fs)}}
+  {const f=flowKw(d,live);flowSet(flHome,f);flowSet(flHero,f);const kb=f.b&&f.known?kwT(f.b):'',ke=f.e&&f.en!=null?'≈ '+kwT(f.en):'';setTxt('hmKb',kb);setTxt('hmKe',ke)}
   if(carHome())heroUpd(d,live,m,kw,fw);
   tilesDraw(d,live);
   hmVal('hmSoc',live&&s.soc!=null?Math.round(s.soc):'–',live&&s.soc!=null?'%':'');
@@ -297,7 +343,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{HR.key=''
 /* ============ HV MONITOR: charge, the X-ray Prius with its energy flow, power, the 14 blocks, temperatures, and the last 10 minutes of each ============ */
 HM_PAGE.hv='HV Monitor';
 Object.assign(TH,{"Batt":"แบตเตอรี่","Fan":"พัดลมแบต","Inverter":"อินเวอร์เตอร์","MG1 motor":"มอเตอร์ MG1","MG2 motor":"มอเตอร์ MG2","Charging":"ชาร์จ","Using":"ใช้ไฟ","Battery charge":"ระดับแบตเตอรี่","Battery power":"กำลังแบตเตอรี่",
-  "Block difference":"ความต่างระหว่างก้อน","Even":"สมดุล","Check when parked":"เช็กตอนจอด","Uneven":"ไม่สมดุล","Last 10 minutes":"10 นาทีล่าสุด","Collecting":"กำลังเก็บข้อมูล","No reading from the car yet.":"ยังไม่มีค่าจากรถ","Battery blocks":"แบตแต่ละก้อน","Voltage":"แรงดัน","Resistance":"ความต้านทาน","All normal":"ปกติทั้งหมด","Nothing to check":"ไม่มีอะไรต้องเช็ก","Tap for what to do":"แตะดูวิธีแก้","Waiting for readings":"กำลังรอค่าจากรถ","Reading block resistance…":"กำลังอ่านความต้านทาน…"});
+  "Block difference":"ความต่างระหว่างก้อน","Even":"สมดุล","Check when parked":"เช็กตอนจอด","Uneven":"ไม่สมดุล","Last 10 minutes":"10 นาทีล่าสุด","Collecting":"กำลังเก็บข้อมูล","No reading from the car yet.":"ยังไม่มีค่าจากรถ","To the wheels":"ไปที่ล้อ","From braking":"จากการเบรก","Battery blocks":"แบตแต่ละก้อน","Voltage":"แรงดัน","Resistance":"ความต้านทาน","All normal":"ปกติทั้งหมด","Nothing to check":"ไม่มีอะไรต้องเช็ก","Tap for what to do":"แตะดูวิธีแก้","Waiting for readings":"กำลังรอค่าจากรถ","Reading block resistance…":"กำลังอ่านความต้านทาน…"});
 {
 const X=$('hvmX'),HV=$('hvm'),arc=$('hvmArcP'),arcG=document.querySelector('#hvm .hvm-arc.g'),bars=$('hvmBars'),side=$('hvmSide'),dt=$('hvmDt');
 const F=c=>c==null?null:US()?c*9/5+32:c,TU=()=>US()?'°F':'°C',live=()=>!!(running||mirror),mg=i=>s.mgT?s.mgT[i]:null;
@@ -413,7 +459,8 @@ function hvmUpd(d){
   arc.style.opacity=soc==null?0:1;arcG.style.opacity=soc==null?0:'';cls($('hvmSoc').closest('button'),'hvm-soc '+lvl('soc',soc));
   [...$('hvmCells').children].forEach((c,i)=>c.classList.toggle('on',soc!=null&&soc>=i*20+8));put($('hvmSocSub'),on?T('Normal 40–80%'):'');
   const w=on?d.flow:{E:0,B:0,W:0},kw=on&&d.kw!=null?d.kw:null;X.dataset.b=w.B||0;X.dataset.e=w.E?1:0;X.dataset.w=w.W||0;
-  const sp=[1.5,1.1,.75,.5][Math.min(3,Math.floor(Math.abs(kw||0)/5))]+'s';if(X.__s!==sp){X.__s=sp;X.style.setProperty('--fs',sp)}
+  {const f=flowKw(d,on),lab=(e,t,v,c)=>{e.classList.toggle('on',v!=null);e.classList.toggle('c',!!c);if(v!=null){put(e.children[0],t);put(e.children[1],(c?'':'≈ ')+kwT(v))}};flowSet(flHv,f);
+    lab($('hvxE'),T('Engine'),f.en);lab($('hvxW'),f.brake?T('From braking'):T('To the wheels'),f.w&&f.known&&(f.brake||!f.e||f.en!=null)?f.w:null,f.brake)}
   const dir=kw==null?'':kw<-.5?'c':kw>.5?'u':'';put($('hvmKw'),kw==null?'–':kw.toFixed(1));cls($('hvmKw'),dir);put($('hvmV'),on&&s.packV?s.packV.toFixed(1):'–');put($('hvmA'),on&&s.current!=null?s.current.toFixed(1):'–');
   cls($('hvmBar'),kw!=null&&kw<0?'c':'');$('hvmBar').style.transform='scaleX('+Math.sqrt(Math.min(1,Math.abs(kw||0)/30)).toFixed(3)+')';   // marks at 5 and 20 kW, full at 30
   if(on&&Date.now()-blkAsk>5000){blkAsk=Date.now();blockReq=true}
