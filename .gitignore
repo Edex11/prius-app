@@ -1,0 +1,6 @@
+*.keystore
+*.xcodeproj
+build/
+Payload/
+*.ipa
+ios/App/Info.plist

@@ -1,0 +1,100 @@
+import UIKit
+import WebKit
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let w = UIWindow(frame: UIScreen.main.bounds)
+        w.rootViewController = FlowController()
+        w.overrideUserInterfaceStyle = .dark
+        w.makeKeyAndVisible()
+        window = w
+        return true
+    }
+}
+
+/// WebKit keeps a strong hold on its message handler; this one lets the screen go.
+private final class Ears: NSObject, WKScriptMessageHandler {
+    weak var to: FlowController?
+    init(_ to: FlowController) { self.to = to }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, let b = m.body as? [String: Any], let op = b["op"] as? String else { return }
+        to?.hear(op, b["v"])
+    }
+}
+
+/// Shows Prius Flow full screen from the files inside the app. Works with no internet.
+final class FlowController: UIViewController, WKNavigationDelegate {
+    private var web: WKWebView!
+    private let adapter = Adapter()
+
+    override func loadView() {
+        let cfg = WKWebViewConfiguration(), info = UIDevice.current
+        let about = "\(info.model), iOS \(info.systemVersion), app \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")"
+        // the page talks to window.PF, the same way it does in the Android app
+        let shim = """
+        (function(){var s=function(op,v){window.webkit.messageHandlers.pf.postMessage({op:op,v:v==null?null:v})};
+        window.PF={ios:true,on:true,about:function(){return \(FlowController.quote(about))},bluetoothOn:function(){return PF.on},look:function(v){s('look',!!v)},open:function(v){s('open',v)},write:function(v){s('write',v)},close:function(){s('close')},awake:function(v){s('awake',!!v)},bluetooth:function(){s('settings')}}})();
+        """
+        cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        cfg.userContentController.add(Ears(self), name: "pf")
+        web = WKWebView(frame: .zero, configuration: cfg)
+        web.navigationDelegate = self
+        let ground = UIColor(red: 4 / 255, green: 8 / 255, blue: 10 / 255, alpha: 1)
+        web.isOpaque = false
+        web.backgroundColor = ground
+        web.scrollView.backgroundColor = ground
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.bounces = false
+        view = web
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        adapter.tell = { [weak self] what, data in self?.tell(what, data) }
+        adapter.power = { [weak self] on in self?.web.evaluateJavaScript("window.PF&&(PF.on=\(on))", completionHandler: nil) }
+        NotificationCenter.default.addObserver(self, selector: #selector(back), name: UIApplication.didBecomeActiveNotification, object: nil)
+        load()
+    }
+    private func load() {
+        guard let dir = Bundle.main.url(forResource: "www", withExtension: nil) else { return }
+        web.loadFileURL(dir.appendingPathComponent("index.html"), allowingReadAccessTo: dir)
+    }
+    @objc private func back() { tell("show", nil) }
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+
+    fileprivate func hear(_ op: String, _ v: Any?) {
+        switch op {
+        case "look": adapter.look(v as? Bool ?? false)
+        case "open": if let id = v as? String { adapter.open(id) }
+        case "write": if let s = v as? String { adapter.write(s) }
+        case "close": adapter.close()
+        case "awake": UIApplication.shared.isIdleTimerDisabled = v as? Bool ?? false
+        case "settings": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+        default: break
+        }
+    }
+
+    private static func quote(_ s: String) -> String {
+        guard let d = try? JSONSerialization.data(withJSONObject: [s]), let a = String(data: d, encoding: .utf8) else { return "\"\"" }
+        return String(a.dropFirst().dropLast())
+    }
+    private func tell(_ what: String, _ data: Any?) {
+        var d = "null"
+        if let s = data as? String { d = FlowController.quote(s) }
+        else if let o = data, JSONSerialization.isValidJSONObject(o), let j = try? JSONSerialization.data(withJSONObject: o), let s = String(data: j, encoding: .utf8) { d = s }
+        web.evaluateJavaScript("window.flowOn&&flowOn('\(what)',\(d))", completionHandler: nil)
+    }
+
+    // links open in Safari; the app itself only ever shows its own page
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let u = action.request.url, !u.isFileURL, u.scheme != "about" else { decisionHandler(.allow); return }
+        if u.scheme == "https" { UIApplication.shared.open(u) }
+        decisionHandler(.cancel)
+    }
+    // iOS may clear a page from memory: start it again
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { adapter.close(); load() }
+}

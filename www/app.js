@@ -1,0 +1,235 @@
+(function () {
+  'use strict';
+  var doc = document, body = doc.body, S = function () { return Link.s; }, KM = .621371, TANK = 45;
+  function $(i) { return doc.getElementById(i); }
+  function el(t, c, x) { var e = doc.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function put(e, h) { if (e._h !== h) { e._h = h; e.innerHTML = h; } }            // numbers and fixed words only
+  function txt(e, h) { h = String(h); if (e.textContent !== h) e.textContent = h; }
+  function n0(v) { return v == null ? '–' : String(Math.round(v)); }
+  function n1(v) { return v == null ? '–' : (Math.abs(v) < .05 ? 0 : v).toFixed(1).replace('-', '\u2212'); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  /* ---------- saved on this device ---------- */
+  var cfg = { draw: 'auto', dist: 'km', tire: 'psi', temp: 'C', low: 30, sway: 'on', trips: [] };
+  try { var o0 = JSON.parse(localStorage.getItem('flow1') || '{}'); for (var k0 in o0) cfg[k0] = o0[k0]; } catch (e) {}
+  function save() { try { localStorage.setItem('flow1', JSON.stringify(cfg)); } catch (e) {} }
+  var mi = function () { return cfg.dist === 'mi'; }, U = function () { return mi() ? 'mi' : 'km'; };
+  function D(km) { return mi() ? km * KM : km; } function C(c) { return c == null ? null : cfg.temp === 'F' ? c * 1.8 + 32 : c; }
+  function P(kpa) { return cfg.tire === 'psi' ? kpa * .145038 : cfg.tire === 'bar' ? kpa / 100 : kpa; } function Pt(kpa) { return P(kpa).toFixed(cfg.tire === 'bar' ? 1 : 0); }
+  function eco(kmpl) { return kmpl == null ? '–' : !isFinite(kmpl) || kmpl > 99.9 ? '99.9' : (mi() ? kmpl * 2.35215 : kmpl).toFixed(1); }
+
+  /* ---------- what the readings mean ---------- */
+  var MODE = {
+    ready: ['Ready', 'Engine off', [.62, .72, .76], '#9fb4bc'], ev: ['Electric', 'Engine off', [.2, .92, .58], '#38e694'], regen: ['Recharging', 'Braking fills the battery', [.15, .86, .84], '#2fdcd6'],
+    both: ['Hybrid', 'Engine and battery together', [.36, .66, 1], '#5cadff'], engine: ['Engine', 'Engine drives the car', [1, .55, .22], '#ff9c45'], charge: ['Charging', 'Engine fills the battery', [1, .8, .22], '#ffd047'], off: ['', '', [.5, .62, .68], '#8fa5ae']
+  };
+  function read() {
+    var s = S(), d = { v: s.speed, on: Link.state === 'live' && s.speed != null }, volts = s.blocks ? s.blocks.reduce(function (a, b) { return a + b; }, 0) : 207;
+    d.volts = s.blocks ? volts : null; d.eng = s.rpm != null && s.rpm > 400; d.kw = s.amps == null ? null : volts * s.amps / 1000;
+    d.lph = d.eng ? (s.maf || 0) * 3600 / (14.7 * 745) : s.rpm == null ? null : 0;
+    d.ek = d.eng ? Math.min(73, (d.lph || 0) * 3.05) : 0;                         // engine kW, estimated: petrol 8.9 kWh a litre, about a third reaches the shaft
+    var mv = (s.speed || 0) > 1, dis = s.amps > 2, chg = s.amps < -2, coast = d.eng && chg && s.maf != null && s.maf < 1.5; d.mv = mv;
+    d.mode = !d.on ? 'off' : d.eng && !coast ? (chg ? 'charge' : mv && dis ? 'both' : 'engine') : mv ? (chg ? 'regen' : 'ev') : 'ready';
+    d.b = !d.on ? 0 : dis ? 1 : chg ? -1 : 0; d.w = !mv || !d.on ? 0 : d.mode === 'regen' ? -1 : 1; d.e = d.on && d.eng && !coast; return d;
+  }
+
+  /* ---------- trip ---------- */
+  var T, hist = [], lastT = 0, was = null, before = [], demoLine = [];
+  function fresh() { T = { at: Date.now(), t: 0, km: 0, fuel: 0, out: 0, back: 0, ev: 0, max: 0, run: 0, starts: 0, m: {}, rib: [] }; hist = []; was = null; lastT = 0; }
+  function kmpl(t) { return t.fuel > .001 ? t.km / t.fuel : t.km > .05 ? Infinity : null; }
+  function endTrip() { if (T.km >= .2 && !Link.demo) { T.rib = squeeze(T.rib); cfg.trips.unshift(T); cfg.trips.length = Math.min(60, cfg.trips.length); } cfg.cur = null; save(); fresh(); }
+  fresh(); if (cfg.cur) { if (Date.now() - cfg.cur.seen < 1200000) T = cfg.cur; else { T = cfg.cur; endTrip(); } }
+  // what powered the car, as short runs: [mode letter, seconds]
+  var LET = { ready: 'r', ev: 'e', regen: 'b', both: 'h', engine: 'g', charge: 'c' }, COL = { r: '#4a5a62', e: '#38e694', b: '#2fdcd6', h: '#5cadff', g: '#ff9c45', c: '#ffd047' }, NAME = { e: 'Electric', b: 'Braking', h: 'Hybrid', g: 'Engine', c: 'Charging' };
+  function squeeze(a) { var tot = 0, o = []; a.forEach(function (x) { tot += x[1]; }); var min = tot / 120; a.forEach(function (x) { var l = o[o.length - 1]; if (l && (l[0] === x[0] || x[1] < min)) l[1] += x[1]; else o.push([x[0], x[1]]); }); return o.map(function (x) { return [x[0], Math.round(x[1])]; }); }
+  function ribbon(cv, a, secs) {
+    var q = Math.min(devicePixelRatio || 1, 2), W = Math.round(cv.clientWidth * q), H = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), tot = 0, x = W; if (!W) return; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, 0, W, H);
+    a.forEach(function (p) { tot += p[1]; }); var k = W / (secs || tot || 1); for (var i = a.length - 1; i >= 0 && x > 0; i--) { var w = a[i][1] * k; g.fillStyle = COL[a[i][0]]; g.fillRect(x - w, 0, w + .6, H); x -= w; }
+  }
+  function key(m) { var tot = 0; Object.keys(NAME).forEach(function (k) { tot += m[k] || 0; }); return !tot ? '' : Object.keys(NAME).filter(function (k) { return m[k] / tot >= .01; }).map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + ' ' + Math.round(m[k] / tot * 100) + '%</span>'; }).join(''); }
+  // where the engine tends to start: the battery power just before it did, middle value of the last dozen times
+  function line() { var a = (Link.demo ? demoLine : cfg.line || []).slice().sort(function (x, y) { return x - y; }); return a.length < (Link.demo ? 2 : 3) ? null : a[a.length >> 1]; }
+  function learn(d) {
+    var s = S(), n = Date.now(); if (was === false && d.eng) { T.starts = (T.starts || 0) + 1; var a = before.filter(function (b) { return n - b[0] < 2500; }).map(function (b) { return b[1]; }), top = a.length ? Math.max.apply(0, a) : 0;
+      if (top > 5 && d.v > 8 && d.v < 68 && (s.coolant || 0) > (Link.demo ? 0 : 55) && s.soc > 45) { var l = Link.demo ? demoLine : (cfg.line = cfg.line || []); l.push(Math.round(top * 10) / 10); while (l.length > 12) l.shift(); if (!Link.demo) save(); } }
+    if (!d.eng && d.kw != null) { before.push([n, d.kw]); while (n - before[0][0] > 4000) before.shift(); } was = d.eng;
+  }
+  function count(d) {
+    var n = Date.now(), dt = lastT ? Math.min(3, (n - lastT) / 1000) : 0; lastT = n; if (!d.on || !dt) return; var km = d.v * dt / 3600; T.t += dt; T.km += km; T.max = Math.max(T.max, d.v); if (d.lph) T.fuel += d.lph * dt / 3600; if (d.mv && !d.e) T.ev += km; if (d.eng) T.run = (T.run || 0) + dt; learn(d);
+    var c = LET[d.mode], R = T.rib || (T.rib = []), e = R[R.length - 1]; T.m = T.m || {}; T.m[c] = (T.m[c] || 0) + dt; if (e && e[0] === c) e[1] += dt; else R.push([c, dt]); if (R.length > 900) T.rib = squeeze(R);
+    if (d.kw != null) { if (d.kw > 0) T.out += d.kw * dt / 3.6; else if (d.mode === 'regen') T.back -= d.kw * dt / 3.6; if (!hist.length || n - hist[hist.length - 1][0] > 1000) { hist.push([n, d.kw]); while (hist.length && n - hist[0][0] > 300000) hist.shift(); } }
+    if (!Link.demo && n - (cfg.cur && cfg.cur.seen || 0) > 15000) { cfg.cur = T; T.seen = n; save(); }
+  }
+
+  /* ---------- screens ---------- */
+  var IC = { flow: 'M13 3L6 13.500h5L10.500 21 18 10.500h-5z', battery: 'M3 8h15v9H3zM21 11v3M7 11v3M10.500 11v3M14 11v3', trip: 'M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7', setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' }, page = 'flow';
+  [['flow', 'Flow'], ['battery', 'Battery'], ['trip', 'Trip'], ['setup', 'Setup']].forEach(function (p) { var b = el('button'); b.type = 'button'; b.dataset.p = p[0]; b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + IC[p[0]] + '"/></svg>'; b.appendChild(el('span', '', p[1])); b.onclick = function () { go(p[0]); }; $('nav').appendChild(b); });
+  function go(p) { page = p; body.dataset.page = p; if (p !== 'flow' && !$('fin').hidden) unfin(); [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.p === p); }); if (p === 'setup') setup(); show(); kick(); }
+
+  var ARC = 247.4, ARCS = 410;                                                    // lengths of the half power arc and the speed arc
+  function arc(e, len, f) { e.style.strokeDasharray = Math.max(.01, f * len).toFixed(1) + ' 2000'; }
+  function r(l, b, s) { return '<div class="r"><span>' + l + '</span><b>' + b + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div>'; }
+  function sm(x) { return '<small>' + x + '</small>'; }
+  function hm(s) { var m = Math.floor(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
+  function lowTire() { var t = S().tires; return t ? t.map(function (v) { return v * .145038 < cfg.low; }) : []; }
+  var tintNow = '', ribAt = 0, part = '', partAt = 0, lastV = 0, endTint = [.2, .92, .58];
+  function show() {
+    var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live'; $('app').classList.toggle('idle', Link.state === 'off' && !live); if (tintNow !== m[3]) doc.documentElement.style.setProperty('--c', tintNow = m[3]);
+    var end = !$('fin').hidden; View.tint(end ? endTint : m[2]); View.set('on', d.on || end); View.set('b', d.b); View.set('e', d.e ? 1 : 0); View.set('w', d.w); View.set('soc', s.soc || 0); View.set('v', d.on ? d.v : 0); View.set('kw', d.kw || 0); View.set('rpm', s.rpm || 0); View.set('fan', d.on ? s.fan || 0 : 0); View.set('brake', d.on && d.v < lastV - .4 && !d.e); if (d.on) lastV = d.v;
+    var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; if (i >= 0) txt($('tyre'), ['Front left', 'Front right', 'Rear left', 'Rear right'][i] + ' tire ' + Pt(s.tires[i]) + ' ' + cfg.tire);
+    if (page === 'flow') {
+      txt($('spd').firstChild, d.on ? n0(D(d.v)) : '–'); txt($('spd').lastChild, mi() ? 'mph' : 'km/h'); txt($('mode').firstChild, m[0] || (live ? 'Reading the car' : Link.state === 'wait' ? 'Connecting' : '')); var ln = line(), warm = d.mode === 'ev' && ln && d.kw > ln * .82; txt($('mode').lastChild, warm ? 'Ease off to keep the engine off' : m[1]); $('lim').style.opacity = ln ? 1 : 0; if (ln) $('lim').style.transform = 'rotate(' + (Math.sqrt(Math.min(1, ln / 40)) * 135).toFixed(1) + 'deg)';
+      txt($('kw').lastChild, 'kW'); txt($('kw').firstChild, d.kw == null ? '–' : Math.abs(d.kw).toFixed(1)); txt($('dir'), d.kw == null ? 'Battery power' : d.b > 0 ? 'out of the battery' : d.b < 0 ? 'into the battery' : 'battery resting');
+      if (part) detail(s, d); else {
+      var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212'), tot = d.ek + Math.max(0, d.kw || 0), es = tot > .3 ? Math.round(d.ek / tot * 100) : null;
+      put($('strip'), r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : '') +
+        '<div class="r"><span>Power from</span><div class="mix"><i style="width:' + (es || 0) + '%"></i><i style="width:' + (es == null ? 0 : 100 - es) + '%"></i></div><em>' + (es == null ? (d.b < 0 && d.mv ? 'Slowing down' : 'Resting') : es > 98 ? 'All engine' : es < 2 ? 'All battery' : 'Engine ' + es + '%') + '</em></div>' +
+        r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), s.fuel == null ? '' : n0(s.fuel / TANK * 100) + '% full') + r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? '' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal') +
+        r('This trip', D(T.km).toFixed(1) + sm(U()), hm(T.t) + ', ' + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')) + r('Battery energy', '<span class="up">' + n0(T.out) + '</span>' + sm('Wh used'), '<span class="dn">' + n0(T.back) + ' Wh</span> from braking'));
+      }
+      if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2) { ribAt = Date.now(); ribbon($('rib'), T.rib || [], 600); }
+      $('tBat').children[0].textContent = s.soc == null ? '' : Math.round(s.soc) + '%'; $('tBat').children[1].textContent = '';
+      $('tEng').children[0].textContent = d.e ? '≈ ' + n0(d.ek) + ' kW' : ''; $('tEng').children[1].textContent = d.e ? n0(s.rpm) + ' rpm' : '';
+      [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { put(e, s.tires ? Pt(s.tires[i]) + sm(cfg.tire) + (s.tireT && !port ? sm(' ' + n0(C(s.tireT[i])) + '°') : '') : ''); e.classList.toggle('low', !!low[i]); });
+    }
+    if (page === 'battery') battery(s, d); if (page === 'trip') trip(d);
+  }
+  /* ---------- one part, close up: the same places on the screen, filled with that part's own readings ---------- */
+  var PART = { engine: 'Engine', motor: 'Motor', battery: 'Battery', tires: 'Tires' };
+  Object.keys(PART).forEach(function (k) { var b = el('button', '', PART[k]); b.type = 'button'; b.dataset.k = k; b.onclick = function () { zoom(part === k ? '' : k); }; $('parts').appendChild(b); });
+  function zoom(k) { part = k; partAt = Date.now(); View.look(k); $('app').className = $('app').className.replace(/ ?\b(zoom|engine|motor|battery|tires)\b/g, ''); if (k) { $('app').classList.add('zoom'); $('app').classList.add(k); } [].forEach.call($('parts').children, function (b) { b.classList.toggle('on', b.dataset.k === k); }); show(); kick(); }
+  View.onTap(function (k) { if (Link.state !== 'live') return; zoom(k === part ? '' : k); });
+  function detail(s, d) {
+    var deg = '°' + cfg.temp, t = s.temps, h = t && Math.max(t[1], t[2], t[3]), big = '–', un = '', sub = '', ce;
+    if (part === 'engine') { big = d.eng ? '≈ ' + n0(d.ek) : '0'; un = 'kW'; sub = d.eng ? 'Making power now' : 'Off, using no fuel'; ce = r('Turning at', n0(s.rpm) + sm('rpm')) + r('Fuel right now', d.lph == null ? '–' : d.lph.toFixed(1) + sm('L/h')) + r('Coolant', n0(C(s.coolant)) + sm(deg)) + r('Air in', s.maf == null ? '–' : n0(s.maf) + sm('g/s')) + r('Started', (T.starts || 0) + sm((T.starts || 0) === 1 ? 'time' : 'times'), 'this trip') + r('Running', T.t > 5 ? Math.round((T.run || 0) / T.t * 100) + sm('%') : '–', 'of this trip'); }
+    if (part === 'motor') { big = d.kw == null ? '–' : Math.abs(d.kw).toFixed(1); un = 'kW'; sub = d.b > 0 ? 'from the battery' : d.b < 0 ? 'back to the battery' : 'battery resting'; ce = r('Doing', d.w < 0 ? 'Braking' : !d.mv ? 'Waiting' : 'Driving') + r('Motor', n0(C(s.tm)) + sm(deg)) + r('Generator', n0(C(s.tg)) + sm(deg)) + r('Inverter', n0(C(s.ti)) + sm(deg)) + r('Used', n0(T.out) + sm('Wh'), 'this trip') + r('From braking', n0(T.back) + sm('Wh'), 'this trip'); }
+    if (part === 'battery') { var a = s.blocks, g = a ? Math.max.apply(0, a) - Math.min.apply(0, a) : null; big = s.soc == null ? '–' : s.soc.toFixed(0); un = '%'; sub = d.b > 0 ? 'Giving power' : d.b < 0 ? 'Charging' : 'Resting'; ce = r('Voltage', d.volts ? n0(d.volts) + sm('V') : '–') + r('Current', n0(s.amps).replace('-', '\u2212') + sm('A')) + r('Warmest', n0(C(h)) + sm(deg)) + r('Fan', n0(s.fan) + sm('%')) + r('Block gap', g == null ? '–' : g.toFixed(2) + sm('V'), g == null ? '' : g < .3 ? 'Even' : 'Check when parked') + r('Weakest', a ? 'Block ' + (a.indexOf(Math.min.apply(0, a)) + 1) : '–'); }
+    if (part === 'tires') { var p = s.tires, tt = s.tireT, mn = p && Math.min.apply(0, p), low = lowTire(); big = p ? Pt(mn) : '–'; un = cfg.tire; sub = p ? 'lowest of the four' : 'Waiting for the sensors'; ce = ['Front left', 'Front right', 'Rear left', 'Rear right'].map(function (n, i) { return r(n, p ? (low[i] ? '<span class="bad">' : '<span>') + Pt(p[i]) + '</span>' + sm(cfg.tire) : '–', low[i] ? '<span class="bad">Add air</span>' : tt ? n0(C(tt[i])) + '°' : ''); }).join('') + r('Difference', p ? Pt(Math.max.apply(0, p) - mn) + sm(cfg.tire) : '–') + r('Warn under', cfg.low + sm('psi')); }
+    txt($('mode').firstChild, PART[part]); txt($('mode').lastChild, ''); txt($('kw').firstChild, big); txt($('kw').lastChild, un); txt($('dir'), sub); put($('strip'), ce);
+  }
+
+  /* ---------- the end of a drive ---------- */
+  function finish(t) {
+    if (!(t.km >= .2)) return; var e = kmpl(t), old = cfg.trips.slice(Link.demo ? 0 : 1).filter(function (x) { return x.km >= .5; }).slice(0, 20), f = 0, k = 0; old.forEach(function (x) { f += x.fuel; k += x.km; }); var av = f > .05 ? k / f : null, u = mi() ? ' mpg' : ' km/L', c = '';
+    if (av && e) c = e >= av * 1.03 ? 'Better than your usual ' + eco(av) + u : e <= av * .97 ? 'Your usual is ' + eco(av) + u : 'Right at your usual ' + eco(av) + u;
+    $('fT').textContent = Link.demo ? 'Demo drive finished' : 'Drive finished'; $('fB').firstChild.textContent = eco(e); $('fB').lastChild.textContent = u.trim(); $('fC').textContent = c;
+    var b = function (v, un, l) { return '<div><b>' + v + sm(un) + '</b><span>' + l + '</span></div>'; }; $('fL').innerHTML = b(D(t.km).toFixed(1), U(), 'Distance') + b(Math.max(1, Math.round(t.t / 60)), 'min', 'Time') + b(Math.round(t.ev / t.km * 100), '%', 'Engine off') + b(n0(t.back), 'Wh', 'From braking'); $('fK').innerHTML = key(t.m || {});
+    var bigm = Object.keys(NAME).sort(function (x, y) { return ((t.m || {})[y] || 0) - ((t.m || {})[x] || 0); })[0]; Object.keys(LET).forEach(function (k) { if (LET[k] === bigm) endTint = MODE[k][2]; });
+    zoom(''); page !== 'flow' && go('flow'); $('fin').hidden = false; $('app').classList.add('ending'); show(); ribbon($('fR'), t.rib || []); View.reveal(); kick();
+  }
+  function unfin() { $('fin').hidden = true; $('app').classList.remove('ending'); show(); kick(); } $('fX').onclick = unfin;
+  function li(l, b, u, hot) { return '<div class="li' + (hot ? ' hot' : '') + '"><span>' + l + '</span><b>' + b + (u ? sm(u) : '') + '</b></div>'; }
+  var bars = []; for (var i0 = 0; i0 < 14; i0++) { var b0 = el('div', 'bar'); b0.innerHTML = '<u><i></i></u><b>–</b><span>' + (i0 + 1) + '</span>'; $('bars').appendChild(b0); bars.push(b0); }
+  function battery(s, d) {
+    var a = s.blocks, lo = a && Math.min.apply(0, a), hi = a && Math.max.apply(0, a), gap = a ? hi - lo : null, il = a ? a.indexOf(lo) : -1, base = a ? Math.floor((lo - .25) * 5) / 5 : 0, top = a ? Math.max(base + .8, hi + .05) : 1, busy = Math.abs(s.amps || 0) > 15;
+    bars.forEach(function (b, i) { b.querySelector('i').style.transform = 'scaleY(' + (a ? ((a[i] - base) / (top - base)).toFixed(3) : 0) + ')'; txt(b.querySelector('b'), a ? a[i].toFixed(1) : '–'); b.classList.toggle('low', !!a && i === il && gap >= .3); });
+    put($('bSay'), !a ? (Link.state === 'live' ? 'Reading the blocks.' : 'Connect to read the blocks.') : 'Weakest is <b>block ' + (il + 1) + '</b>, <b>' + gap.toFixed(2) + ' V</b> under the strongest. ' + (gap < .3 ? 'They are even.' : busy ? 'Check again when parked: hard use spreads them.' : gap < .6 ? 'A little uneven. Watch it.' : 'Uneven. Have the battery tested.'));
+    var t = s.temps, mx = t && Math.max(t[1], t[2], t[3]), oh = s.ohm;
+    put($('bList'), li('Charge', s.soc == null ? '–' : s.soc.toFixed(1), '%') + li('Voltage', d.volts ? d.volts.toFixed(1) : '–', 'V') + li('Current', s.amps == null ? '–' : n1(s.amps), 'A') + li('Warmest part', n0(C(mx)), '°' + cfg.temp, mx > 50) + li('Air going in', n0(C(t && t[0])), '°' + cfg.temp) + li('Fan', n0(s.fan), '%') +
+      li('Highest resistance', oh ? Math.max.apply(0, oh) : '–', oh ? 'mΩ, block ' + (oh.indexOf(Math.max.apply(0, oh)) + 1) : '') + li('12 V battery', s.v12 == null ? '–' : s.v12.toFixed(1), 'V', s.v12 != null && s.v12 < 12.2));
+  }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function trip() {
+    put($('tM'), key(T.m || {}));
+    var c = function (b, u, l) { return '<div><b>' + b + sm(u) + '</b><span>' + l + '</span></div>'; }, ec = mi() ? 'mpg' : 'km/L';
+    put($('tNow'), c(D(T.km).toFixed(1), U(), 'Distance') + c(Math.floor(T.t / 60), 'min', 'Time') + c(eco(kmpl(T)), ec, 'Average') + c(T.fuel.toFixed(2), 'L', 'Fuel') + c(T.km > .02 ? Math.round(T.ev / T.km * 100) : 0, '%', 'On battery') + c(n0(T.out), 'Wh', 'Battery used') + c(n0(T.back), 'Wh', 'From braking') + c(n0(D(T.max)), mi() ? 'mph' : 'km/h', 'Fastest'));
+    put($('tOld'), cfg.trips.length ? cfg.trips.map(function (t) { var d = new Date(t.at); return '<div class="old"><div><b>' + d.getDate() + ' ' + MON[d.getMonth()] + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</b><span>' + hm(t.t) + '</span></div><div><b>' + D(t.km).toFixed(1) + ' ' + U() + '</b><span>' + eco(kmpl(t)) + ' ' + ec + '</span></div></div>'; }).join('') : '<p class="mut">Your drives are listed here after the car turns off. Demo drives are not kept.</p>');
+    var cv = $('graph'), q = Math.min(devicePixelRatio || 1, 2), W = cv.width = Math.round(cv.clientWidth * q), H = cv.height = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), f = REM * q; if (!W) return;
+    var mx = 10; hist.forEach(function (h) { mx = Math.max(mx, Math.abs(h[1])); }); mx = Math.ceil(mx / 10) * 10; var L = f * 2.4, mid = (H - f * 1.6) / 2, y = function (v) { return mid - v / mx * (mid - f * .7); }, now = Date.now(), x = function (t) { return W - (now - t) / 300000 * (W - L); };
+    g.font = '500 ' + f + 'px Saira,sans-serif'; g.textBaseline = 'middle'; [mx, 0, -mx].forEach(function (v) { g.fillStyle = '#a6b5ba'; g.textAlign = 'left'; g.fillText(v > 0 ? v + '' : v ? '\u2212' + mx : '0', 0, y(v)); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(L, y(v), W, 1); });
+    g.fillStyle = '#a6b5ba'; g.fillText('Battery kW. Up: used. Down: charged', L, H - f * .55); g.textAlign = 'right'; g.fillText('now', W, H - f * .55);
+    if (hist.length > 1) [[1, '#5cadff'], [-1, '#38e694']].forEach(function (k) { g.beginPath(); g.moveTo(x(hist[0][0]), y(0)); hist.forEach(function (h) { g.lineTo(x(h[0]), y(k[0] > 0 ? Math.max(0, h[1]) : Math.min(0, h[1]))); }); g.lineTo(x(hist[hist.length - 1][0]), y(0)); g.fillStyle = k[1]; g.fill(); });
+  }
+  $('tNew').onclick = function () { var t0 = T; endTrip(); show(); finish(t0); };
+
+  /* ---------- setup and connection ---------- */
+  function setup() {
+    var h = $('opts'); h.innerHTML = ''; [['Distance', 'dist', [['km', 'km'], ['mi', 'miles']]], ['Tire pressure', 'tire', [['psi', 'psi'], ['bar', 'bar'], ['kPa', 'kPa']]], ['Temperature', 'temp', [['C', '°C'], ['F', '°F']]], ['Low tire warning (psi)', 'low', [[28, '28'], [30, '30'], [32, '32']]]].forEach(function (o) {
+      var l = el('div', 'op'), g = el('div', 'sg'); l.appendChild(el('span', '', o[0])); o[2].forEach(function (v) { var b = el('button', cfg[o[1]] === v[0] ? 'on' : '', v[1]); b.type = 'button'; b.onclick = function () { cfg[o[1]] = v[0]; save(); setup(); show(); }; g.appendChild(b); }); l.appendChild(g); h.appendChild(l);
+    });
+    var l = el('div', 'op'), g = el('div', 'sg'); l.appendChild(el('span', '', 'Speed')); [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light'], ['fast', 'Fastest']].forEach(function (v) { var b = el('button', cfg.draw === v[0] ? 'on' : '', v[1]); b.type = 'button'; b.onclick = function () { cfg.draw = v[0]; if (v[0] === 'auto') { cfg.lv = null; cfg.top = null; } save(); startLevel(); size(); setup(); }; g.appendChild(b); }); l.appendChild(g); h.insertBefore(l, h.firstChild);
+    var n = el('p', 'mut'); n.id = 'spNow'; n.textContent = 'Now drawing: ' + ['fastest', 'light', 'full'][lv] + (fps ? ', about ' + fps + ' pictures a second' : '') + '. Pick Fastest if the screen feels slow.'; h.insertBefore(n, h.children[1]); linkShow();
+  }
+  var NOBT = 'This browser cannot use Bluetooth. On iPhone, open this page in the Bluefy app. On Android or a computer, use Chrome.';
+  function linkShow() {
+    var st = Link.state, live = st === 'live', msg = Link.msg === 'nobt' ? NOBT : Link.msg; $('link').className = live ? 'live' : st === 'wait' ? 'wait' : ''; txt($('link').lastChild, live ? Link.name : st === 'wait' ? msg : 'Connect');
+    txt($('cSay'), live ? (Link.demo ? 'Playing a demo drive with a pretend Prius.' : 'Reading your Prius through ' + Link.name + '.') : msg || 'Plug in the adapter, turn the car to READY, then connect and pick IOS-Vlink.'); txt($('cGo'), live && !Link.demo ? 'Disconnect' : st === 'wait' ? 'Stop trying' : 'Connect'); txt($('cDemo'), live && Link.demo ? 'Stop demo' : 'Demo drive'); $('cDemo').hidden = live && !Link.demo;
+    txt($('why'), st === 'off' && msg ? msg : 'See where your Prius gets its energy, live.');
+  }
+  function con() { if (Link.state === 'wait' || Link.state === 'live' && !Link.demo) Link.stop(); else { go('flow'); Link.quit = false; Link.connect(); } } function dem() { if (Link.state === 'live' && Link.demo) Link.stop(); else { go('flow'); Link.startDemo(); } }
+  $('sCon').onclick = $('cGo').onclick = con; $('sDemo').onclick = $('cDemo').onclick = dem; $('link').onclick = function () { if (Link.state === 'off') con(); else go('setup'); }; $('tyre').onclick = function () { go('flow'); };
+  $('copy').onclick = function () { if (PF) { var e = $('copySay'); e.style.cssText = 'white-space:pre-wrap;font-size:.98rem;color:#f3f7f7;overflow-wrap:anywhere'; txt(e, [Link.log[0], 'Drawing: level ' + lv + ', ' + fps + ' a second'].concat(Link.log.slice(1).slice(-22)).join('\n')); return; } var t = Link.log.join('\n') || 'Nothing yet', ok = function () { txt($('copySay'), 'Copied. Paste it to Claude.'); }, no = function () { var a = el('textarea'); a.value = t; body.appendChild(a); a.select(); try { doc.execCommand('copy'); ok(); } catch (e) { txt($('copySay'), 'This browser would not copy the log.'); } a.remove(); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, no); else no(); };
+  /* the adapter list, only in the Android app: browsers bring their own */
+  var found = {}, PF = window.PF;
+  function pick() { found = {}; $('pick').hidden = false; drawPick(); scan(); }
+  function scan() { txt($('pkSay'), PF.bluetoothOn() ? PF.ios ? 'Searching. Turn the car to READY, then pick IOS-Vlink.' : 'Searching. Turn the car to READY. The iCar Pro is the name with Vlink in it.' : PF.ios ? 'Bluetooth is off. Turn it on in Control Center, then search again.' : 'Bluetooth is off on this screen. Open Bluetooth settings and turn it on.'); PF.look(true); }
+  function shut() { $('pick').hidden = true; PF.look(false); }
+  function drawPick() {
+    var h = $('pkList'), like = function (a) { return /v-?link|obd|elm|vgate|icar|veepeak|scan/i.test(a.name) ? 0 : 1; }, l = Object.keys(found).map(function (k) { return found[k]; }).sort(function (a, b) { return like(a) - like(b) || (b.paired ? 1 : 0) - (a.paired ? 1 : 0) || (a.name < b.name ? -1 : 1); }), top = h.scrollTop; h.innerHTML = '';
+    l.forEach(function (a) { var b = el('button', 'ad' + (like(a) ? '' : ' hit')); b.type = 'button'; b.appendChild(el('span', '', a.name)); b.appendChild(el('small', '', a.id.slice(0, 3) === 'le:' ? 'Direct' : a.paired ? 'Paired' : 'Nearby')); b.onclick = function () { shut(); go('flow'); Link.quit = false; Link.use({ id: a.id, name: a.name }); }; h.appendChild(b); }); h.scrollTop = top;
+  }
+  window.flowOn = function (k, d) {
+    if (k === 'found') { found[d.id] = { id: d.id, name: d.name, paired: d.paired || !!(found[d.id] && found[d.id].paired) }; if (!$('pick').hidden) drawPick(); }
+    else if (k === 'paired') { d.forEach(function (a) { found[a.id] = a; }); if (!$('pick').hidden) drawPick(); }
+    else if (k === 'scanned') { if (PF.bluetoothOn()) txt($('pkSay'), Object.keys(found).some(function (k) { return /v-?link/i.test(found[k].name); }) ? 'Search finished. Pick the name with Vlink in it.' : Object.keys(found).length ? 'No iCar Pro found. It hides while ' + (PF.ios ? 'another phone or app is connected to it: close the other Prius app' : 'a phone is connected to it: close the Prius app on your iPhone or turn its Bluetooth off') + ', then search again.' : PF.ios ? 'Nothing found. Check that the adapter is plugged in and Bluetooth is allowed for Prius Flow, then search again.' : 'Nothing found. Check that the adapter is plugged in and location is on for this screen, then search again.'); }
+    else if (k === 'show') { kick(); Link.auto(); } else Link.fromApp(k, d);
+  };
+  window.flowBack = function () { if (!$('pick').hidden) { shut(); return true; } if (!$('fin').hidden) { unfin(); return true; } if (page !== 'flow') { go('flow'); return true; } if (part) { zoom(''); return true; } return false; };
+  if (PF) { $('pkX').onclick = shut; $('pkScan').onclick = scan; $('pkSet').onclick = function () { PF.bluetooth(); }; $('pkWifi').onclick = function () { shut(); go('flow'); Link.quit = false; Link.use({ id: 'ip:192.168.0.10:35000', name: 'Wi-Fi adapter' }); }; $('cPick').hidden = false; if (PF.ios) { $('pkWifi').hidden = true; txt($('pkSet'), 'iPhone settings'); } $('cPick').onclick = pick; txt($('copy'), 'Show the car log'); txt($('copySay'), 'If something fails or stays empty, show the log and send Claude a photo of it.'); try { Link.log.push(PF.about()); } catch (e) {} }
+
+  var lock = null; function awake(on) { if (PF) { PF.awake(on); return; } if (on && navigator.wakeLock && !lock) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {}); else if (!on && lock) { lock.release(); lock = null; } }
+  var wasDemo = false, shown = 0;
+  Link.on = function (k) {
+    if (k === 'data') { count(read()); if (Date.now() - shown > [380, 220, 180][lv]) { shown = Date.now(); show(); } kick(); }
+    if (k === 'start') { unfin(); View.reveal(); if (Link.demo || wasDemo || !Link.back && T.t < 1) fresh(); wasDemo = Link.demo; lastT = 0; awake(true); }
+    if (k === 'end') { var t0 = T; if (Link.demo) fresh(); else endTrip(); finish(t0); awake(false); }
+    if (k === 'pick') pick();
+    if (k === 'state') { linkShow(); show(); kick(); }
+  };
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) { if (Link.state === 'live') awake(true); lastT = lastT ? Date.now() : 0; kick(); } });
+
+  /* ---------- size ---------- */
+  var port = false, REM = 16, cap = 2, seen = -1, lv = 2, GAP = [85, 44, 28], fps = 0;
+  // speed levels: 2 full, 1 light, 0 lightest. Auto starts a car screen on light, then goes by how fast it really draws
+  function level(n, keep) { lv = n; cap = n === 2 ? (window.PF && !PF.ios ? 1.25 : 2) : 1; View.level(n); $('app').classList.toggle('calm', n < 2); if (keep && cfg.draw === 'auto') { cfg.lv = n; save(); } }
+  function startLevel() { level(cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF && !PF.ios ? 1 : 2); }
+  var wn = 0, wt = 0, lastRaw = 0, good = 0, bad = 0;
+  function watch(now) {                                                   // the time between screen refreshes tells how hard the unit is working
+    var g = now - lastRaw; lastRaw = now; if (g > 700 || g <= 0) return; wn++; wt += g; if (wn < 30) return; var a = wt / wn; wn = wt = 0; fps = Math.round(1000 / Math.max(a, GAP[lv]));
+    if (cfg.draw !== 'auto') return; if (a > 36 && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < 2 && lv < (cfg.top == null ? 2 : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
+  }
+  function size() {
+    var w = innerWidth, h = innerHeight; port = h > w; REM = port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port);
+    var idle = $('app').classList.contains('idle'), a = w / h;
+    if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? .4 : 13 * REM / h)) * 2 });
+    else View.size({ hole: idle ? null : [(1.2 + 7.5) * REM / w, (3.6 + 2.6 + 7.6) * REM / h, 7.6 * REM / w], max: cap, fit: Math.min(3.1, 1.62 * a), x: idle ? .24 : .1, y: idle ? -.02 : .05 });
+    show(); kick();
+  }
+  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(size, 100); });
+
+  /* ---------- movement: one loop, asleep when nothing moves ---------- */
+  var busy = false, lf = 0, nd = { p: 0, v: 0 }, still = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, wasIdle = null, arcs = '';
+  function kick() { if (!busy) { busy = true; lf = lastRaw = performance.now(); requestAnimationFrame(frame); } }
+  function tagAt(e, x, y) { e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-50%)'; }
+  function frame(now) {
+    if (doc.hidden) { busy = false; return; } watch(now); if (now - lf < GAP[lv]) { requestAnimationFrame(frame); return; } var gap = now - lf, dt = Math.min(.1, gap / 1000), mv = false; lf = now;
+    var id = $('app').classList.contains('idle'); if (id !== wasIdle) { wasIdle = id; size(); }
+    if (part && Date.now() - partAt > 20000 && (S().speed || 0) > 5) zoom('');
+    if (page === 'flow') {
+      mv = View.step(dt, still, gap);
+      var d = read(), tp = Math.max(-1, Math.min(1, (d.kw || 0) / 40)), tv = d.on ? Math.min(1, d.v / 180) : 0, k = 1 - Math.exp(-dt * 6); nd.p += (tp - nd.p) * k; nd.v += (tv - nd.v) * k; if (Math.abs(tp - nd.p) + Math.abs(tv - nd.v) > .002) mv = true;
+      var pw = $('pw'), aq = nd.p.toFixed(3) + nd.v.toFixed(3); if (aq !== arcs) { arcs = aq; pw.setAttribute('d', nd.p < 0 ? 'M120 15A105 105 0 0 0 45.700 194.300' : 'M120 15A105 105 0 0 1 194.300 194.300'); pw.style.stroke = nd.p < 0 ? 'var(--green)' : 'var(--blue)'; arc(pw, ARC, Math.sqrt(Math.abs(nd.p))); arc($('sp'), ARCS, nd.v); pw.style.opacity = Math.abs(nd.p) < .002 ? 0 : 1; }
+      if (!id && seen !== View.view()) { seen = View.view();                        // labels move only when the view does
+        var q = View.at([0, .78, 1.53]); tagAt($('tBat'), q[0], q[1] - REM * .3); q = View.at([0, .62, -2.26]); var mid = View.at([0, .62, 0])[0]; tagAt($('tEng'), port ? Math.min(innerWidth - REM * 3.8, q[0]) : q[0] + (q[0] < mid ? -1 : 1) * REM * 4.2, port ? View.at([0, 0, -2.2])[1] + REM * 3.9 : q[1]);
+        [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { var h = View.HUB[i], p = View.at([h[0], .326, h[1]]), g = View.at([h[0], 0, h[1]]);
+          if (View.near(i)) { var tx = p[0], ty0 = g[1] + REM * 1.5, pb = port ? null : $('parts').getBoundingClientRect(); if (pb && ty0 > pb.top - REM * 1.2 && ty0 < pb.bottom + REM) tx = Math.max(tx, pb.right + REM * 4.6); tagAt(e, tx, ty0); e.style.setProperty('--s', '0px'); }
+          else { var ty = View.at([h[0] * .8, h[1] < 0 ? 1.12 : 1.5, h[1]])[1] - REM * (port ? .2 : 1.5); tagAt(e, p[0], ty); e.style.setProperty('--s', Math.max(0, p[1] - ty - REM).toFixed(0) + 'px'); } });
+      }
+    }
+    if (mv) requestAnimationFrame(frame); else busy = false;
+  }
+  $('app').classList.add('idle'); View.init($('car'), $('mov'), kick); startLevel();
+  linkShow(); size(); go('flow'); View.reveal(); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(size);
+  if (PF) setTimeout(function () { Link.auto(); }, 600);
+  window.Flow = { read: read, trip: function () { return T; }, cfg: cfg };
+})();

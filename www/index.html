@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prius Flow</title>
+<meta name="claude:search" content="A live energy monitor for a Gen 3 Prius. A glowing see-through car shows the engine, motor, battery and wheels with energy moving between them, and changes color for electric, hybrid, engine and charging. Reads the car through a Bluetooth OBD adapter, or plays a demo drive. Has battery block, tire, trip and setup pages. Also called an OBD dashboard or hybrid assistant.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Prius Flow"><meta name="theme-color" content="#04080a">
+<!-- DESIGN
+APP READ: energy monitor for a Prius owner, glanced at while driving, on an iPhone, an iPad and a car screen.
+dials: EXPRESSION 7  MOTION 6  DENSITY 5
+signature: the see-through Prius. The whole screen takes the colour of what the car is doing.
+colour = meaning: green on battery, blue battery helping, amber engine, yellow engine charging, teal braking gives energy back. Red only for "look at this".
+type: Saira 300 for big numbers, 500/600 for words. Sizes in rem; the script sets rem from the screen. No boxes: hairlines and space.
+targets 48px+. Read only: see link.js. -->
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="flow">
+<div id="app">
+  <canvas id="car" aria-label="See-through Prius. Drag to turn it, tap a part to look closer."></canvas>
+  <canvas id="mov" aria-hidden="true"></canvas>
+  <div id="tags">
+    <div class="tag" id="tBat"><b></b><small></small></div>
+    <div class="tag" id="tEng"><b></b><small></small></div>
+    <div class="tag w"></div><div class="tag w"></div><div class="tag w"></div><div class="tag w"></div>
+  </div>
+
+  <header>
+    <nav id="nav"></nav>
+    <button id="tyre" type="button" hidden></button>
+    <button id="link" type="button"><i></i><span></span></button>
+  </header>
+
+  <main>
+    <section id="flow" class="page">
+      <div id="dial">
+        <svg viewBox="0 0 240 214" aria-hidden="true"><path class="tr" d="M45.700 194.300A105 105 0 1 1 194.300 194.300"/><path id="pw" d="M120 15A105 105 0 0 1 194.300 194.300"/><path class="tr in" d="M58.500 181.500A87 87 0 1 1 181.500 181.500"/><path id="sp" d="M58.500 181.500A87 87 0 1 1 181.500 181.500"/><path class="z" d="M120 6v18"/><path id="lim" d="M120 5v20"/></svg>
+        <div id="spd"><b>–</b><small>km/h</small></div>
+        <div id="ends"><span>Charge</span><span>Power</span></div>
+      </div>
+      <div id="now"><div id="mode"><b></b><span></span></div><div id="kw"><b></b><small>kW</small></div><p id="dir"></p></div>
+      <div id="start"><h1>Prius Flow</h1><p id="why">See where your Prius gets its energy, live.</p><div><button class="go" id="sCon" type="button">Connect</button><button class="alt" id="sDemo" type="button">Demo drive</button></div></div>
+      <div id="parts"></div>
+      <canvas id="rib" aria-label="What powered the car in the last 10 minutes"></canvas>
+      <div id="strip"></div>
+      <div id="fin" hidden><p id="fT"></p><div id="fB"><b></b><small></small></div><p id="fC"></p><div id="fL"></div><canvas id="fR" aria-label="What powered this drive"></canvas><div id="fK"></div><button class="go" id="fX" type="button">Done</button></div>
+    </section>
+
+    <section id="pick" hidden>
+      <div id="pkTop"><h2>Choose your adapter</h2><button class="alt" id="pkX" type="button">Close</button></div>
+      <p class="mut" id="pkSay"></p>
+      <div id="pkList"></div>
+      <div class="rowb"><button class="alt" id="pkScan" type="button">Search again</button><button class="alt" id="pkSet" type="button">Bluetooth settings</button><button class="alt" id="pkWifi" type="button">Wi-Fi adapter</button></div>
+    </section>
+
+    <section id="battery" class="page">
+      <div class="bl"><h2>14 battery blocks</h2><p id="bSay"></p><div id="bars"></div></div>
+      <div class="br" id="bList"></div>
+    </section>
+
+    <section id="trip" class="page">
+      <div class="bl"><h2>This trip</h2><div id="tNow"></div><div id="tM"></div><div id="tG"><canvas id="graph" aria-label="Battery power, last 5 minutes"></canvas></div></div>
+      <div class="br"><h2>Past trips</h2><div id="tOld"></div><button class="alt" id="tNew" type="button">End this trip</button></div>
+    </section>
+
+    <section id="setup" class="page">
+      <div class="bl"><h2>Car</h2><p id="cSay"></p><div class="rowb"><button class="go" id="cGo" type="button"></button><button class="alt" id="cDemo" type="button"></button><button class="alt" id="cPick" type="button" hidden>Change adapter</button></div>
+        <h2>Show</h2><div id="opts"></div></div>
+      <div class="br"><h2>Help</h2><button class="alt" id="copy" type="button">Copy the car log</button><p class="mut" id="copySay">If a reading stays empty, copy the log and send it to Claude.</p>
+        <p class="mut">Prius Flow 2.4 only reads the car. It cannot change, unlock or start anything. Trips stay on this device.</p>
+        <p class="mut">Car shape traced from “Toyota Prius 2012” by <a href="https://sketchfab.com/Doz3" target="_blank" rel="noopener">Doz3</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Saira font, SIL Open Font License.</p></div>
+    </section>
+  </main>
+</div>
+<script src="car.js"></script>
+<script src="link.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
