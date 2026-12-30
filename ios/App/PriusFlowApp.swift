@@ -3,14 +3,22 @@ import WebKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let c = UISceneConfiguration(name: nil, sessionRole: session.role)
+        c.delegateClass = SceneDelegate.self
+        return c
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let w = UIWindow(frame: UIScreen.main.bounds)
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let s = scene as? UIWindowScene else { return }
+        let w = UIWindow(windowScene: s)
         w.rootViewController = FlowController()
         w.overrideUserInterfaceStyle = .dark
         w.makeKeyAndVisible()
         window = w
-        return true
     }
 }
 
@@ -88,6 +96,14 @@ final class FlowController: UIViewController, WKNavigationDelegate {
         else if let o = data, JSONSerialization.isValidJSONObject(o), let j = try? JSONSerialization.data(withJSONObject: o), let s = String(data: j, encoding: .utf8) { d = s }
         web.evaluateJavaScript("window.flowOn&&flowOn('\(what)',\(d))", completionHandler: nil)
     }
+
+    #if targetEnvironment(simulator)
+    // the build's own check: open the app and play the demo drive
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard ProcessInfo.processInfo.arguments.contains("--demo") else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { webView.evaluateJavaScript("document.getElementById('sDemo').click()", completionHandler: nil) }
+    }
+    #endif
 
     // links open in Safari; the app itself only ever shows its own page
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

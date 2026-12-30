@@ -25,6 +25,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
         UIBackgroundModes: [bluetooth-central]
         NSBluetoothAlwaysUsageDescription: Prius Flow connects to your OBD adapter to read your Prius's live data.
         UIRequiresFullScreen: true
