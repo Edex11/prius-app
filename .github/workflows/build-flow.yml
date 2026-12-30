@@ -37,6 +37,9 @@ jobs:
           xcrun simctl terminate "$id" com.edex11.priusflow
           xcrun simctl launch "$id" com.edex11.priusflow --demo
           sleep 75; xcrun simctl io "$id" screenshot shots/demo.png
+          xcrun simctl terminate "$id" com.edex11.priusflow
+          xcrun simctl launch "$id" com.edex11.priusflow --demo --best
+          sleep 75; xcrun simctl io "$id" screenshot shots/best.png
           xcrun simctl spawn "$id" launchctl list | grep com.edex11.priusflow
       - uses: actions/upload-artifact@v4
         if: always()
@@ -48,4 +51,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete prius-flow-iphone --yes --cleanup-tag || true
-          gh release create prius-flow-iphone ios/PriusFlow.ipa ios/shots/start.png ios/shots/demo.png --target "$GITHUB_SHA" --latest=false --title "Prius Flow" --notes "Install PriusFlow.ipa with Sideloadly. Needs iOS 15 or later."
+          gh release create prius-flow-iphone ios/PriusFlow.ipa ios/shots/start.png ios/shots/demo.png ios/shots/best.png --target "$GITHUB_SHA" --latest=false --title "Prius Flow" --notes "Install PriusFlow.ipa with Sideloadly. Needs iOS 15 or later."
