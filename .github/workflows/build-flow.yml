@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +33,10 @@ jobs:
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" build/Debug-iphonesimulator/PriusFlow.app
           xcrun simctl launch "$id" com.edex11.priusflow
-          sleep 20; xcrun simctl io "$id" screenshot shots/start.png
+          sleep 35; xcrun simctl io "$id" screenshot shots/start.png
           xcrun simctl terminate "$id" com.edex11.priusflow
           xcrun simctl launch "$id" com.edex11.priusflow --demo
-          sleep 35; xcrun simctl io "$id" screenshot shots/demo.png
+          sleep 50; xcrun simctl io "$id" screenshot shots/demo.png
           xcrun simctl spawn "$id" launchctl list | grep com.edex11.priusflow
       - uses: actions/upload-artifact@v4
         if: always()
