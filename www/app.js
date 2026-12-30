@@ -10,7 +10,7 @@
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
   /* ---------- saved on this device ---------- */
-  var cfg = { draw: 'auto', dist: 'km', tire: 'psi', temp: 'C', low: 30, sway: 'on', trips: [] };
+  var cfg = { draw: 'auto', dist: 'km', tire: 'psi', temp: 'C', low: 30, sway: 'on', trips: [], mine: null };
   try { var o0 = JSON.parse(localStorage.getItem('flow1') || '{}'); for (var k0 in o0) cfg[k0] = o0[k0]; } catch (e) {}
   function save() { try { localStorage.setItem('flow1', JSON.stringify(cfg)); } catch (e) {} }
   var mi = function () { return cfg.dist === 'mi'; }, U = function () { return mi() ? 'mi' : 'km'; };
@@ -71,12 +71,16 @@
   function r(l, b, s) { return '<div class="r"><span>' + l + '</span><b>' + b + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div>'; }
   function sm(x) { return '<small>' + x + '</small>'; }
   function hm(s) { var m = Math.floor(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
-  function lowTire() { var t = S().tires; return t ? t.map(function (v) { return v * .145038 < cfg.low; }) : []; }
+  // tire pressures: the car's own, or the four numbers typed in by hand (kPa, front left, front right, rear left, rear right)
+  var WH = ['Front left', 'Front right', 'Rear left', 'Rear right'];
+  function tp() { return cfg.mine ? cfg.mine.p : S().tires; } function tt4() { return cfg.mine ? null : S().tireT; }
+  function day(t) { var d = new Date(t); return d.getDate() + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]; }
+  function lowTire() { var t = tp(); return t ? t.map(function (v) { return v * .145038 < cfg.low; }) : []; }
   var tintNow = '', ribAt = 0, part = '', partAt = 0, lastV = 0, endTint = [.2, .92, .58];
   function show() {
     var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live'; $('app').classList.toggle('idle', Link.state === 'off' && !live); if (tintNow !== m[3]) doc.documentElement.style.setProperty('--c', tintNow = m[3]);
     var end = !$('fin').hidden; View.tint(end ? endTint : m[2]); View.set('on', d.on || end); View.set('b', d.b); View.set('e', d.e ? 1 : 0); View.set('w', d.w); View.set('soc', s.soc || 0); View.set('v', d.on ? d.v : 0); View.set('kw', d.kw || 0); View.set('rpm', s.rpm || 0); View.set('fan', d.on ? s.fan || 0 : 0); View.set('brake', d.on && d.v < lastV - .4 && !d.e); if (d.on) lastV = d.v;
-    var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; if (i >= 0) txt($('tyre'), ['Front left', 'Front right', 'Rear left', 'Rear right'][i] + ' tire ' + Pt(s.tires[i]) + ' ' + cfg.tire);
+    var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; if (i >= 0) txt($('tyre'), WH[i] + ' tire ' + Pt(tp()[i]) + ' ' + cfg.tire);
     if (page === 'flow') {
       txt($('spd').firstChild, d.on ? n0(D(d.v)) : '–'); txt($('spd').lastChild, mi() ? 'mph' : 'km/h'); txt($('mode').firstChild, m[0] || (live ? 'Reading the car' : Link.state === 'wait' ? 'Connecting' : '')); var ln = line(), warm = d.mode === 'ev' && ln && d.kw > ln * .82; txt($('mode').lastChild, warm ? 'Ease off to keep the engine off' : m[1]); $('lim').style.opacity = ln ? 1 : 0; if (ln) $('lim').style.transform = 'rotate(' + (Math.sqrt(Math.min(1, ln / 40)) * 135).toFixed(1) + 'deg)';
       txt($('kw').lastChild, 'kW'); txt($('kw').firstChild, d.kw == null ? '–' : Math.abs(d.kw).toFixed(1)); txt($('dir'), d.kw == null ? 'Battery power' : d.b > 0 ? 'out of the battery' : d.b < 0 ? 'into the battery' : 'battery resting');
@@ -90,7 +94,7 @@
       if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2) { ribAt = Date.now(); ribbon($('rib'), T.rib || [], 600); }
       $('tBat').children[0].textContent = s.soc == null ? '' : Math.round(s.soc) + '%'; $('tBat').children[1].textContent = '';
       $('tEng').children[0].textContent = d.e ? '≈ ' + n0(d.ek) + ' kW' : ''; $('tEng').children[1].textContent = d.e ? n0(s.rpm) + ' rpm' : '';
-      [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { put(e, s.tires ? Pt(s.tires[i]) + sm(cfg.tire) + (s.tireT && !port ? sm(' ' + n0(C(s.tireT[i])) + '°') : '') : ''); e.classList.toggle('low', !!low[i]); });
+      [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { var q = tp(), h = tt4(); put(e, q ? Pt(q[i]) + sm(cfg.tire) + (h && !port ? sm(' ' + n0(C(h[i])) + '°') : '') : ''); e.classList.toggle('low', !!low[i]); });
     }
     if (page === 'battery') battery(s, d); if (page === 'trip') trip(d);
   }
@@ -104,7 +108,7 @@
     if (part === 'engine') { big = d.eng ? '≈ ' + n0(d.ek) : '0'; un = 'kW'; sub = d.eng ? 'Making power now' : 'Off, using no fuel'; ce = r('Turning at', n0(s.rpm) + sm('rpm')) + r('Fuel right now', d.lph == null ? '–' : d.lph.toFixed(1) + sm('L/h')) + r('Coolant', n0(C(s.coolant)) + sm(deg)) + r('Air in', s.maf == null ? '–' : n0(s.maf) + sm('g/s')) + r('Started', (T.starts || 0) + sm((T.starts || 0) === 1 ? 'time' : 'times'), 'this trip') + r('Running', T.t > 5 ? Math.round((T.run || 0) / T.t * 100) + sm('%') : '–', 'of this trip'); }
     if (part === 'motor') { big = d.kw == null ? '–' : Math.abs(d.kw).toFixed(1); un = 'kW'; sub = d.b > 0 ? 'from the battery' : d.b < 0 ? 'back to the battery' : 'battery resting'; ce = r('Doing', d.w < 0 ? 'Braking' : !d.mv ? 'Waiting' : 'Driving') + r('Motor', n0(C(s.tm)) + sm(deg)) + r('Generator', n0(C(s.tg)) + sm(deg)) + r('Inverter', n0(C(s.ti)) + sm(deg)) + r('Used', n0(T.out) + sm('Wh'), 'this trip') + r('From braking', n0(T.back) + sm('Wh'), 'this trip'); }
     if (part === 'battery') { var a = s.blocks, g = a ? Math.max.apply(0, a) - Math.min.apply(0, a) : null; big = s.soc == null ? '–' : s.soc.toFixed(0); un = '%'; sub = d.b > 0 ? 'Giving power' : d.b < 0 ? 'Charging' : 'Resting'; ce = r('Voltage', d.volts ? n0(d.volts) + sm('V') : '–') + r('Current', n0(s.amps).replace('-', '\u2212') + sm('A')) + r('Warmest', n0(C(h)) + sm(deg)) + r('Fan', n0(s.fan) + sm('%')) + r('Block gap', g == null ? '–' : g.toFixed(2) + sm('V'), g == null ? '' : g < .3 ? 'Even' : 'Check when parked') + r('Weakest', a ? 'Block ' + (a.indexOf(Math.min.apply(0, a)) + 1) : '–'); }
-    if (part === 'tires') { var p = s.tires, tt = s.tireT, mn = p && Math.min.apply(0, p), low = lowTire(); big = p ? Pt(mn) : '–'; un = cfg.tire; sub = p ? 'lowest of the four' : 'Waiting for the sensors'; ce = ['Front left', 'Front right', 'Rear left', 'Rear right'].map(function (n, i) { return r(n, p ? (low[i] ? '<span class="bad">' : '<span>') + Pt(p[i]) + '</span>' + sm(cfg.tire) : '–', low[i] ? '<span class="bad">Add air</span>' : tt ? n0(C(tt[i])) + '°' : ''); }).join('') + r('Difference', p ? Pt(Math.max.apply(0, p) - mn) + sm(cfg.tire) : '–') + r('Warn under', cfg.low + sm('psi')); }
+    if (part === 'tires') { var p = tp(), tt = tt4(), mn = p && Math.min.apply(0, p), low = lowTire(); big = p ? Pt(mn) : '–'; un = cfg.tire; sub = cfg.mine ? 'typed in ' + day(cfg.mine.at) : p ? 'lowest of the four' : 'Waiting for the sensors'; ce = WH.map(function (n, i) { return r(n, p ? (low[i] ? '<span class="bad">' : '<span>') + Pt(p[i]) + '</span>' + sm(cfg.tire) : '–', low[i] ? '<span class="bad">Add air</span>' : tt ? n0(C(tt[i])) + '°' : ''); }).join('') + r('Difference', p ? Pt(Math.max.apply(0, p) - mn) + sm(cfg.tire) : '–') + '<button type="button" class="alt tpb" data-tp="1">' + (cfg.mine ? 'Change' : 'Type my own') + '</button>'; }
     txt($('mode').firstChild, PART[part]); txt($('mode').lastChild, ''); txt($('kw').firstChild, big); txt($('kw').lastChild, un); txt($('dir'), sub); put($('strip'), ce);
   }
 
@@ -147,9 +151,29 @@
     var h = $('opts'); h.innerHTML = ''; [['Distance', 'dist', [['km', 'km'], ['mi', 'miles']]], ['Tire pressure', 'tire', [['psi', 'psi'], ['bar', 'bar'], ['kPa', 'kPa']]], ['Temperature', 'temp', [['C', '°C'], ['F', '°F']]], ['Low tire warning (psi)', 'low', [[28, '28'], [30, '30'], [32, '32']]]].forEach(function (o) {
       var l = el('div', 'op'), g = el('div', 'sg'); l.appendChild(el('span', '', o[0])); o[2].forEach(function (v) { var b = el('button', cfg[o[1]] === v[0] ? 'on' : '', v[1]); b.type = 'button'; b.onclick = function () { cfg[o[1]] = v[0]; save(); setup(); show(); }; g.appendChild(b); }); l.appendChild(g); h.appendChild(l);
     });
+    var q = el('div', 'op'), b1 = el('button', 'alt', cfg.mine ? 'My numbers, ' + day(cfg.mine.at) : 'From the car'); b1.type = 'button'; b1.id = 'tpGo'; b1.onclick = tpOpen; q.appendChild(el('span', '', 'Tire readings')); q.appendChild(b1); h.insertBefore(q, h.children[2]);
     var l = el('div', 'op'), g = el('div', 'sg'); l.appendChild(el('span', '', 'Speed')); [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light'], ['fast', 'Fastest']].forEach(function (v) { var b = el('button', cfg.draw === v[0] ? 'on' : '', v[1]); b.type = 'button'; b.onclick = function () { cfg.draw = v[0]; if (v[0] === 'auto') { cfg.lv = null; cfg.top = null; } save(); startLevel(); size(); setup(); }; g.appendChild(b); }); l.appendChild(g); h.insertBefore(l, h.firstChild);
     var n = el('p', 'mut'); n.id = 'spNow'; n.textContent = 'Now drawing: ' + ['fastest', 'light', 'full'][lv] + (fps ? ', about ' + fps + ' pictures a second' : '') + '. Pick Fastest if the screen feels slow.'; h.insertBefore(n, h.children[1]); linkShow();
   }
+  /* ---------- typing in the tire pressures ---------- */
+  var tpv = [];
+  function tpStep() { return cfg.tire === 'psi' ? 1 : cfg.tire === 'bar' ? .1 : 5; } function tpDec() { return cfg.tire === 'bar' ? 1 : 0; } function toK(v) { return cfg.tire === 'psi' ? v / .145038 : cfg.tire === 'bar' ? v * 100 : v; }
+  function tpOpen() {
+    var now = tp() || [241, 241, 228, 228], h = $('tpG'); h.innerHTML = ''; tpv = [];
+    WH.forEach(function (n, i) {
+      var c = el('div', 'tpw'), a = el('button', '', '\u2212'), b = el('button', '', '+'), f = el('input'), r1 = el('div'); c.appendChild(el('label', '', n)).htmlFor = f.id = 'tp' + i; a.type = b.type = 'button'; a.setAttribute('aria-label', n + ' lower'); b.setAttribute('aria-label', n + ' higher');
+      f.type = 'text'; f.inputMode = 'decimal'; f.maxLength = 5; f.autocomplete = 'off'; f.value = P(now[i]).toFixed(tpDec()); f.onfocus = function () { f.select(); }; f.oninput = tpCheck; f.onkeydown = function (e) { if (e.key === 'Enter') { if (i < 3) tpv[i + 1].focus(); else f.blur(); } };
+      var mv = function (d) { return function () { var v = parseFloat(String(f.value).replace(',', '.')); f.value = Math.max(0, (isFinite(v) ? v : P(228)) + d * tpStep()).toFixed(tpDec()); tpCheck(); }; }; a.onclick = mv(-1); b.onclick = mv(1);
+      r1.appendChild(a); r1.appendChild(f); r1.appendChild(b); c.appendChild(r1); h.appendChild(c); tpv.push(f);
+    });
+    $('tpCar').hidden = !cfg.mine; $('tpS').hidden = false; tpCheck();
+  }
+  function tpRead() { return tpv.map(function (f) { var v = toK(parseFloat(String(f.value).replace(',', '.'))); return v >= 68 && v <= 450 ? v : null; }); }
+  function tpCheck() { var v = tpRead(), bad = v.indexOf(null); tpv.forEach(function (f, i) { f.classList.toggle('no', v[i] == null); }); $('tpOk').disabled = bad >= 0; txt($('tpSay'), bad >= 0 ? WH[bad] + ': type a number from ' + P(68.95).toFixed(tpDec()) + ' to ' + P(448.2).toFixed(tpDec()) + ' ' + cfg.tire + '.' : 'In ' + cfg.tire + ', from your tire gauge. The app shows these until you change them.'); }
+  function tpClose() { $('tpS').hidden = true; if (doc.activeElement) doc.activeElement.blur(); scrollTo(0, 0); setup(); size(); setTimeout(size, 400); }
+  $('tpOk').onclick = function () { var v = tpRead(); if (v.indexOf(null) >= 0) return; cfg.mine = { p: v, at: Date.now() }; save(); tpClose(); };
+  $('tpCar').onclick = function () { cfg.mine = null; save(); tpClose(); }; $('tpX').onclick = tpClose;
+  $('strip').addEventListener('click', function (e) { if (e.target.dataset && e.target.dataset.tp) tpOpen(); });
   var NOBT = 'This browser cannot use Bluetooth. On iPhone, open this page in the Bluefy app. On Android or a computer, use Chrome.';
   function linkShow() {
     var st = Link.state, live = st === 'live', msg = Link.msg === 'nobt' ? NOBT : Link.msg; $('link').className = live ? 'live' : st === 'wait' ? 'wait' : ''; txt($('link').lastChild, live ? Link.name : st === 'wait' ? msg : 'Connect');
@@ -199,6 +223,7 @@
     if (cfg.draw !== 'auto') return; if (a > 36 && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < 2 && lv < (cfg.top == null ? 2 : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
   }
   function size() {
+    if (!$('tpS').hidden && doc.activeElement && doc.activeElement.tagName === 'INPUT') return;      // the keyboard is open: keep the layout
     var w = innerWidth, h = innerHeight; port = h > w; REM = port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port);
     var idle = $('app').classList.contains('idle'), a = w / h;
     if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? .4 : 13 * REM / h)) * 2 });
@@ -222,8 +247,8 @@
       if (!id && seen !== View.view()) { seen = View.view();                        // labels move only when the view does
         var q = View.at([0, .78, 1.53]); tagAt($('tBat'), q[0], q[1] - REM * .3); q = View.at([0, .62, -2.26]); var mid = View.at([0, .62, 0])[0]; tagAt($('tEng'), port ? Math.min(innerWidth - REM * 3.8, q[0]) : q[0] + (q[0] < mid ? -1 : 1) * REM * 4.2, port ? View.at([0, 0, -2.2])[1] + REM * 3.9 : q[1]);
         [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { var h = View.HUB[i], p = View.at([h[0], .326, h[1]]), g = View.at([h[0], 0, h[1]]);
-          if (View.near(i)) { var tx = p[0], ty0 = g[1] + REM * 1.5, pb = port ? null : $('parts').getBoundingClientRect(); if (pb && ty0 > pb.top - REM * 1.2 && ty0 < pb.bottom + REM) tx = Math.max(tx, pb.right + REM * 4.6); tagAt(e, tx, ty0); e.style.setProperty('--s', '0px'); }
-          else { var ty = View.at([h[0] * .8, h[1] < 0 ? 1.12 : 1.5, h[1]])[1] - REM * (port ? .2 : 1.5); tagAt(e, p[0], ty); e.style.setProperty('--s', Math.max(0, p[1] - ty - REM).toFixed(0) + 'px'); } });
+          if (View.near(i)) { var tx = p[0], ty0 = g[1] + REM * 1.5; if (port) { var db = $('dial').getBoundingClientRect(); if (Math.abs(tx - innerWidth / 2) < REM * 8.5) ty0 = Math.min(ty0, db.top - REM * .5); } var pb = port ? null : $('parts').getBoundingClientRect(); if (pb && ty0 > pb.top - REM * 1.2 && ty0 < pb.bottom + REM) tx = Math.max(tx, pb.right + REM * 4.6); tagAt(e, tx, ty0); e.style.setProperty('--s', '0px'); }
+          else { var ty = View.at([h[0] * .8, h[1] < 0 ? 1.12 : 1.5, h[1]])[1] - REM * (port ? .2 : 1.5); if (port && part === 'tires') ty = Math.max(ty, $('dir').getBoundingClientRect().bottom + REM * .9); tagAt(e, p[0], ty); e.style.setProperty('--s', Math.max(0, p[1] - ty - REM).toFixed(0) + 'px'); } });
       }
     }
     if (mv) requestAnimationFrame(frame); else busy = false;

@@ -5,7 +5,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.5"
+    MARKETING_VERSION: "2.6"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
 targets:
@@ -25,8 +25,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
-        UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: false
         UIBackgroundModes: [bluetooth-central]
         NSBluetoothAlwaysUsageDescription: Prius Flow connects to your OBD adapter to read your Prius's live data.
         UIRequiresFullScreen: true
