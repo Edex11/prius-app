@@ -24,11 +24,11 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log || { grep -B2 -A6 "error:" build.log | head -150; tail -20 build.log; exit 1; }
           test -f build/Release-iphoneos/PriusFlow.app/www/index.html
           mkdir Payload && cp -R build/Release-iphoneos/PriusFlow.app Payload/ && zip -qry PriusFlow.ipa Payload && ls -la PriusFlow.ipa
-      - name: Open it on a simulated iPhone
+      - name: Open it on a simulated iPad Pro
         run: |
           cd ios && mkdir -p shots
           xcodebuild -project PriusFlow.xcodeproj -target PriusFlow -configuration Debug -sdk iphonesimulator SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -A6 "error:" sim.log; exit 1; }
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) for x in d[k] if 'iOS' in k and x['name'].startswith('iPhone')][-1])")
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) for x in d[k] if 'iOS' in k and x['name'].startswith('iPad Pro')][-1])")
           xcrun simctl list devices | grep "$id"
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" build/Debug-iphonesimulator/PriusFlow.app
@@ -36,7 +36,7 @@ jobs:
           sleep 35; xcrun simctl io "$id" screenshot shots/start.png
           xcrun simctl terminate "$id" com.edex11.priusflow
           xcrun simctl launch "$id" com.edex11.priusflow --demo
-          sleep 50; xcrun simctl io "$id" screenshot shots/demo.png
+          sleep 75; xcrun simctl io "$id" screenshot shots/demo.png
           xcrun simctl spawn "$id" launchctl list | grep com.edex11.priusflow
       - uses: actions/upload-artifact@v4
         if: always()
