@@ -107,3 +107,9 @@ header{position:absolute;z-index:3;left:0;right:0;top:0;height:calc(3.6rem + var
 .five button{min-width:0!important;padding:0 .95rem!important}.port .op{flex-wrap:wrap}
 #parts small{display:block;color:var(--amber);font-size:.92rem;line-height:1;font-weight:600}#parts button.on small{color:#8a4300}#parts button{line-height:1.05}
 .port #mode span{display:block;max-width:10rem;line-height:1.2}
+
+/* the night scene */
+.night #now,.night #dial,.night #start,.night .tag,.night nav,.night #strip{text-shadow:0 0 .5rem rgba(4,8,10,.9),0 .05rem .15rem rgba(4,8,10,.8)}.night #parts button{background:rgba(27,32,35,.82);text-shadow:none}.night #parts button.on{background:var(--ink)}
+.night[data-page=flow] header{background:none!important}
+#hisB{margin:.5rem 0 0 auto;width:7.4rem}#his{display:block;width:100%;height:2.7rem}#hisB span{display:block;font-size:.9rem;color:var(--mut);margin-top:.1rem;white-space:nowrap}#hisB i{display:inline-block;width:.6rem;height:.6rem;border-radius:.2rem;margin:0 .25rem 0 .3rem}.ha{background:var(--amber)}.hb{background:var(--blue)}
+.port #nav{z-index:3;background:rgba(4,8,10,.985)!important}.ending #nav{visibility:hidden}

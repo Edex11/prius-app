@@ -8,12 +8,13 @@ var View = (function () {
   var st = { fan: 0, kw: 0, rpm: 0, brake: false, b: 0, e: 0, w: 0, soc: 0, v: 0, on: false };
   function raw(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
 
-  var BODY_V = 'attribute vec3 p,n;attribute float g;uniform mat4 m;uniform vec3 e;varying float f,k,zz;void main(){vec3 q=p*.001;zz=q.z;vec3 v=normalize(e-q);f=1.-abs(dot(normalize(n),v));k=g;gl_Position=m*vec4(q,1.);}';
-  var BODY_F = 'precision mediump float;uniform vec3 c;uniform float a,rv,tl;varying float f,k,zz;void main(){if(zz>rv)discard;vec3 o=c;float s=.035+.42*f*f*f;if(k>.5&&k<1.5)s*=.55;if(k>1.5&&k<3.5){o=mix(c,vec3(1.),.8);s=.1+.3*f;}if(k>3.5){o=vec3(1.,.22,.2);s=(.14+.4*f)*tl;}s+=.9*exp(-(rv-zz)*(rv-zz)*60.);vec3 q=o*s*a;gl_FragColor=vec4(q,max(q.r,max(q.g,q.b)));}';
+  var BODY_V = 'attribute vec3 p,n;attribute float g;uniform mat4 m;uniform vec3 e;varying float f,k,zz;varying vec3 N,Q;void main(){vec3 q=p*.001;zz=q.z;Q=q;N=n;vec3 v=normalize(e-q);f=1.-abs(dot(normalize(n),v));k=g;gl_Position=m*vec4(q,1.);}';
+  // ev: gloss, for the best level: the horizon and the passing street lamp mirrored in paint and glass. dk: only darkens what is behind
+  var BODY_F = 'precision highp float;uniform vec3 c,e;uniform float a,rv,tl,ev,lz,ls,dk;varying float f,k,zz;varying vec3 N,Q;void main(){if(zz>rv)discard;if(dk>0.){gl_FragColor=vec4(0.,0.,0.,dk);return;}vec3 o=c;float s=.035+.42*f*f*f;if(k>.5&&k<1.5)s*=.55;if(k>1.5&&k<3.5){o=mix(c,vec3(1.),.8);s=.1+.3*f;}if(k>3.5){o=vec3(1.,.22,.2);s=(.14+.4*f)*tl;}s+=.9*exp(-(rv-zz)*(rv-zz)*60.);vec3 q=o*s;if(ev>0.){vec3 v=normalize(e-Q),n=normalize(N);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);float fr=.18+.82*pow(1.-max(dot(n,v),0.),3.);q+=(c*.5+vec3(.5,.55,.62))*exp(-pow((r.y-.06)*7.,2.))*.17*fr*ev;q+=mix(c,vec3(.75,.85,1.),.6)*smoothstep(.55,1.,r.y)*.07*ev;vec3 L=normalize(vec3(ls*4.2,3.4,lz)-Q);float h=max(dot(r,L),0.);q+=vec3(1.,.82,.58)*(pow(h,110.)*.8+pow(h,16.)*.035)*exp(-lz*lz*.03)*ev;}q*=a;gl_FragColor=vec4(q,max(q.r,max(q.g,q.b)));}';
   // each line is a thin ribbon facing the viewer: a bright core with a soft halo. d runs along the line, for moving energy
   // u0 and u1 are the points before and after: neighbouring pieces share one slanted edge, so nothing is drawn twice at a joint
   var LINE_V = 'attribute vec3 p,q,u0,u1;attribute vec2 k;attribute float d;uniform mat4 m;uniform vec2 r;uniform float w;uniform vec3 mv;varying float x,s,z,zz,hh;vec2 sc(vec4 a){return a.xy/a.w*r;}void main(){zz=(k.y<.5?p.z:q.z)+mv.z;hh=k.y<.5?p.y:q.y;vec4 a=m*vec4(p+mv,1.),b=m*vec4(q+mv,1.);bool st=k.y<.5;vec2 A=sc(a),B=sc(b),h=B-A;float L=max(length(h),1e-4);h/=L;vec4 o=st?a:b;vec3 e=st?u0:u1,me=st?p:q;vec2 g=vec2(-h.y,h.x),n=g*k.x;if(e!=me){vec2 E=sc(m*vec4(e+mv,1.)),j=st?A-E:E-B;float l=length(j);if(l>.01){vec2 t=h+j/l;float c=length(t);if(c>1.){t/=c;vec2 y=vec2(-t.y,t.x);n=y*k.x/dot(y,g);}}}o.xy+=n*w/r*o.w;x=k.x;s=d;z=o.w;gl_Position=o;}';
-  var LINE_F = 'precision mediump float;uniform vec3 c;uniform float a,mode,t,rv,sw;varying float x,s,z,zz,hh;void main(){if(zz>rv)discard;float y=abs(x),i=exp(-y*y*26.)+.2*exp(-y*y*3.5)*(1.-y);vec3 o=c;if(mode>.5&&mode<1.5){float f=fract(s*1.7-t);float q=smoothstep(.45,1.,f)*step(f,.985);i*=.28+1.5*q;o=mix(c,vec3(1.),q*q*.75);}if(mode>1.5&&mode<2.5)i*=smoothstep(11.5,5.,z);if(mode>2.5)i*=exp(-hh*1.9);float g=exp(-(zz-sw)*(zz-sw)*9.);i*=1.+1.6*g;o=mix(o,vec3(1.),g*.5);float e=exp(-(rv-zz)*(rv-zz)*40.);o=mix(o,vec3(1.),e);i*=1.+2.*e;vec3 r=o*i*a;gl_FragColor=vec4(r,max(r.r,max(r.g,r.b)));}';
+  var LINE_F = 'precision mediump float;uniform vec3 c;uniform float a,mode,t,rv,sw;varying float x,s,z,zz,hh;void main(){if(zz>rv)discard;float y=abs(x),i=exp(-y*y*26.)+.2*exp(-y*y*3.5)*(1.-y);vec3 o=c;if(mode>.5&&mode<1.5||mode>4.5){float f=fract((mode>4.5?-s:s)*1.7-t),q=smoothstep(.3,.93,f)*smoothstep(1.,.94,f),wd=mix(.1,.75,q*q);i=.5*exp(-y*y*50.)+exp(-y*y/(wd*wd)*3.)*q*1.25*(1.-y);o=mix(c,vec3(1.),q*q*q*.42*exp(-y*y*14.));}if(mode>1.5&&mode<2.5)i*=smoothstep(11.5,5.,z);if(mode>2.5&&mode<3.5)i*=exp(-hh*1.9);if(mode>3.5&&mode<4.5)i*=smoothstep(29.,14.,z)*smoothstep(1.,3.5,z);float g=exp(-(zz-sw)*(zz-sw)*9.);i*=1.+1.6*g;o=mix(o,vec3(1.),g*.5);float e=mode>3.5&&mode<4.5?0.:exp(-(rv-zz)*(rv-zz)*40.);o=mix(o,vec3(1.),e);i*=1.+2.*e;vec3 r=o*i*a;gl_FragColor=vec4(r,max(r.r,max(r.g,r.b)));}';
   function prog(v, f) { var p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }); gl.linkProgram(p); var o = { p: p, a: {}, u: {} }, i, n; for (i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { n = gl.getActiveAttrib(p, i).name; o.a[n] = gl.getAttribLocation(p, n); } for (i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { n = gl.getActiveUniform(p, i).name; o.u[n] = gl.getUniformLocation(p, n); } return o; }
   function buf(a, el) { var b = gl.createBuffer(), k = el ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER; gl.bindBuffer(k, b); gl.bufferData(k, a, gl.STATIC_DRAW); return b; }
 
@@ -104,7 +105,7 @@ var View = (function () {
     return m.done();
   }
   function small12() { var m = new Part(), i; m.loft('y', [[.4, .565, .735, 1.85, 2.01, .02], [.535, .565, .735, 1.85, 2.01, .02], [.54, .56, .74, 1.845, 2.015, .022], [.565, .56, .74, 1.845, 2.015, .022]]); [.6, .7].forEach(function (x) { m.tube([[x, .565, 1.88], [x, .59, 1.88]], { r: .011, k: 10, long: 5 }); }); for (i = 0; i < 6; i++) m.ln(circ(.583 + i * .0265, .566, 1.96, .008, 8, 'y'), 1); m.ln(curve([[.6, .58, 1.98], [.62, .625, 1.98], [.68, .625, 1.98], [.7, .58, 1.98]], 4)); return m.done(); }
-  function drop(o) { if (!o) return; [o.b, o.l || o].forEach(function (x) { if (x && x.v) { gl.deleteBuffer(x.v); gl.deleteBuffer(x.i); } }); }
+  function drop(o) { if (!o) return; for (var n = 0; n < 8; n++) gl.disableVertexAttribArray(n); [o.b, o.l || o].forEach(function (x) { if (x && x.v) { gl.deleteBuffer(x.v); gl.deleteBuffer(x.i); } }); }
   var fanTurn = 0, litNow = -1, stale = true, weak = false, last = false, slowN = 0, drewAt = 0, ver = 0, drawn = 0, cost = 33;
   var AF = -1.34, AR = 1.36, TX = .76, TR = .326, HUB = [[-TX, AF], [TX, AF], [-TX, AR], [TX, AR]];      // front left, front right, rear left, rear right
   function paths() {
@@ -126,15 +127,15 @@ var View = (function () {
     B.tire = lines(ty); for (k = 0; k < 10; k++) { var c = k / 10 * 6.2832; sp.push([0, Math.sin(c) * .04, Math.cos(c) * .04, 0, Math.sin(c + .12) * TR * .7, Math.cos(c + .12) * TR * .7]); } G.spoke = sp;
     B.eng = engine(); B.pack = packCase(); B.mot = motors(); B.b12 = small12(); litNow = -1;
     B.cab = lines(path(curve([[-.2, .56, 1.32], [-.24, .36, 1.0], [-.24, .27, .3], [-.24, .28, -.7], [-.22, .4, -1.42]], 10)));
-    paths();
+    paths(); B.str = G.str.map(function (o) { return lines(path(o)); }); B.shaft = lines(path(G.shaft)); B.axL = lines(path(G.axL)); B.axR = lines(path(G.axR)); B.beam = beams(); B.postL = post(-1); B.postR = post(1); B.bulb = lines([[-.25, 4.3, 0, .25, 4.3, 0]]);
   }
 
   /* ---------- the best level: light that spills (bloom) and the car mirrored in a wet road ---------- */
-  var best = false, sweep = 40, sweepT = 0, FX = null;
+  var best = false, sweep = 40, FX = null, woke = Date.now();
   var QV = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}', QH = 'precision highp float;uniform sampler2D s;uniform vec2 h;uniform float k;varying vec2 v;';
   var DOWN = QH + 'void main(){vec4 o=texture2D(s,v)*4.;o+=texture2D(s,v+h)+texture2D(s,v-h)+texture2D(s,v+vec2(h.x,-h.y))+texture2D(s,v+vec2(-h.x,h.y));gl_FragColor=o*.125*k;}';
   var UP = QH + 'void main(){vec4 o=texture2D(s,v+vec2(-h.x*2.,0.))+texture2D(s,v+vec2(h.x*2.,0.))+texture2D(s,v+vec2(0.,h.y*2.))+texture2D(s,v+vec2(0.,-h.y*2.));o+=2.*(texture2D(s,v+h)+texture2D(s,v-h)+texture2D(s,v+vec2(h.x,-h.y))+texture2D(s,v+vec2(-h.x,h.y)));gl_FragColor=o/12.*k;}';
-  var MIX = QH + 'uniform sampler2D b;void main(){vec3 c=texture2D(s,v).rgb,g=texture2D(b,v).rgb;c+=g*k*(1.-c*.55);c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;c=clamp(c,0.,1.);gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));}';
+  var MIX = QH + 'uniform sampler2D b;uniform float tm;void main(){vec2 q=v-.5;float r2=dot(q,q);vec2 o=q*r2*.006;vec3 c=vec3(texture2D(s,v+o).r,texture2D(s,v).g,texture2D(s,v-o).b),g=texture2D(b,v).rgb;c+=g*k*(1.-c*.5);c=c*(1.+c*.12);c=max(mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.22),0.);c*=1.-r2*.6;c=c*1.1;c=c/(1.+max(c-.75,0.)*.55);c=mix(c,c*c*(3.-2.*c),.3);c+=(fract(sin(dot(gl_FragCoord.xy+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(clamp(c,0.,1.),1.);}';
   function target(w, h, deep) {
     var o = { w: Math.max(2, w | 0), h: Math.max(2, h | 0), t: gl.createTexture(), f: gl.createFramebuffer() }; gl.bindTexture(gl.TEXTURE_2D, o.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, o.w, o.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function (q) { gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); });
@@ -143,19 +144,93 @@ var View = (function () {
   }
   function fx() {                                                     // the pictures in between, made again when the screen size changes
     if (FX && FX.w === W && FX.h === H) return FX.ok; if (FX) FX.all.forEach(function (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); if (o.d) gl.deleteRenderbuffer(o.d); });
-    FX = { w: W, h: H, main: target(W, H, 1), mir: target(W / 2, H / 2), m2: target(W / 4, H / 4), b: [], quad: FX && FX.quad || buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])) }; for (var i = 1; i < 7; i++) FX.b.push(target(W >> i, H >> i)); FX.all = [FX.main, FX.mir, FX.m2].concat(FX.b);
-    if (!P.down) { P.down = prog(QV, DOWN); P.up = prog(QV, UP); P.mix = prog(QV, MIX); } return FX.ok = FX.all.every(function (o) { return o.ok; });
+    FX = { w: W, h: H, main: target(W, H, 1), mir: target(W / 2, H / 2), m2: target(W / 4, H / 4), b: [], quad: FX && FX.quad || buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])) }; for (var i = 1; i < 7; i++) FX.b.push(target(W >> i, H >> i)); FX.env = target(W / 2, H / 2); FX.all = [FX.main, FX.mir, FX.m2, FX.env].concat(FX.b);
+    if (!P.down) { P.down = prog(QV, DOWN); P.up = prog(QV, UP); P.mix = prog(QV, MIX); P.env = prog(QV, ENV); P.beam = prog(BEAM_V, BEAM_F); } return FX.ok = FX.all.every(function (o) { return o.ok; });
   }
   function pass(p, src, dst, k, add, two) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : W, dst ? dst.h : H); gl.disable(gl.DEPTH_TEST); if (add) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
-    gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform1i(p.u.s, 0); if (two) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, two.t); gl.uniform1i(p.u.b, 1); gl.activeTexture(gl.TEXTURE0); } if (p.u.h) gl.uniform2f(p.u.h, .5 / src.w * 1.6, .5 / src.h * 1.6); gl.uniform1f(p.u.k, k);
+    gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform1i(p.u.s, 0); if (two) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, two.t); gl.uniform1i(p.u.b, 1); gl.activeTexture(gl.TEXTURE0); } if (p.u.h) gl.uniform2f(p.u.h, .5 / src.w * 1.6, .5 / src.h * 1.6); gl.uniform1f(p.u.k, k); if (p.u.tm) gl.uniform1f(p.u.tm, clock * 60 % 97);
     gl.bindBuffer(gl.ARRAY_BUFFER, FX.quad); gl.enableVertexAttribArray(p.a.p); gl.vertexAttribPointer(p.a.p, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindTexture(gl.TEXTURE_2D, null);
   }
   function mirror(th, dim) {
     var m0 = M, i; M = new Float32Array(m0); for (i = 4; i < 8; i++) M[i] = -M[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, FX.mir.f); gl.viewport(0, 0, FX.mir.w, FX.mir.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    ln(B.shell, col, .5 * dim, th * 3, 3); ln(B.tire, col, .55 * dim, th * 3, 3); ln(B.lamp, mixc(col, WHITE, .75), .7 * dim, th * 3, 3); ln(B.tail, RED, .8 * dim, th * 3, 3); if (st.on && st.e) ln(B.eng.l, AMBER, .14, th * 2, 3); if (st.on && st.b) ln(B.cab, st.b > 0 ? BLUE : GREEN, .9, th * 5, 3); M = m0; pass(P.down, FX.mir, FX.m2, 1);
+    ln(B.shell, col, .5 * dim, th * 3, 3); ln(B.tire, col, .55 * dim, th * 3, 3); ln(B.lamp, mixc(col, WHITE, .75), .7 * dim, th * 3, 3); ln(B.tail, RED, (.8 + brakeNow * 1.6) * dim, th * 3, 3); if (st.on && st.e) ln(B.eng.l, AMBER, .14, th * 2, 3); energy(th * 1.4, .8); M = m0; pass(P.down, FX.mir, FX.m2, 1);
   }
   function glow() { var b = FX.b, i; pass(P.down, FX.main, b[0], 1); for (i = 1; i < b.length; i++) pass(P.down, b[i - 1], b[i], 1); for (i = b.length - 2; i >= 0; i--) pass(P.up, b[i + 1], b[i], i ? .72 : 1, i > 0); pass(P.mix, FX.main, null, .62, false, b[0]); }
+
+  /* ---------- the night around the car (best level): wet road, city, street lamps, headlights. One picture, worked out per pixel at half size ---------- */
+  var ENV = `precision highp float;varying vec2 v;uniform sampler2D s,b;uniform vec3 ex,ey,ez,e,col;uniform vec2 of,sc;uniform float rd,lamp,on,brk,dimk,low,tm,side,top;
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p,float n){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.y,n),c=mod(i.y+1.,n);return mix(mix(h1(vec2(i.x,a)),h1(vec2(i.x+1.,a)),f.x),mix(h1(vec2(i.x,c)),h1(vec2(i.x+1.,c)),f.x),f.y);}
+vec3 sky(vec3 d,float soft){
+ float h=d.y/max(length(d.xz),.001),az=atan(d.x,-d.z)*10.18592;
+ vec3 c=mix(vec3(.013,.022,.036),vec3(.002,.004,.008),smoothstep(0.,.55,h));
+ c+=(vec3(.05,.045,.05)+col*.075)*exp(-max(h,0.)*11.);
+ float hill=.03+.055*ns(vec2(3.,az*.5),32.)+.018*ns(vec2(9.,az*2.),128.);
+ if(soft<.5&&h>hill){vec2 q=vec2(az*5.,h*70.),i=floor(q);float r=h1(i+7.);vec2 f=fract(q)-.5-.3*(vec2(h1(i),h1(i+3.))-.5);c+=step(.955,r)*exp(-dot(f,f)*90.)*(.35+.3*sin(tm*1.5+r*900.))*smoothstep(.06,.3,h);}
+ c=mix(c,vec3(.006,.011,.018)+col*.012,smoothstep(hill+.004,hill-.004,h)*(1.-soft*.4));
+ float x=az*3.,i=floor(x),r=h1(vec2(mod(i,192.),4.)),t=.012+.085*r*r*r+.02*ns(vec2(1.,az*.5),32.),w=smoothstep(t+.002+soft*.03,t-.002-soft*.02,h);
+ vec2 g=vec2(fract(x)*6.,h*210.),k=floor(g);float l=h1(k+vec2(mod(i,192.)*7.,1.)),lit=step(.66,l)*step(.12,fract(g.x))*step(.25,fract(g.y));
+ vec3 lc=mix(vec3(1.,.72,.4),vec3(.6,.82,1.),step(.8,h1(vec2(mod(i,192.),9.))));
+ c=mix(c,vec3(.005,.009,.014),w*.85*(1.-soft));c+=lc*w*step(0.,h)*lit*(.08+.2*fract(l*17.))*(1.-soft);c+=vec3(1.,.74,.46)*soft*.05*(.35+ns(vec2(2.,az*.5),32.)*.5+ns(vec2(5.,az*2.),128.)*.7)*smoothstep(.13,.0,h);
+ return c;}
+void main(){
+ vec2 n=(v*2.-1.-of)*sc;vec3 d=normalize(ex*n.x+ey*n.y-ez);vec3 c;
+ if(d.y>-.004){c=sky(d,0.);}
+ else{
+  float t=-e.y/d.y;vec3 p=e+d*t;float z=p.z-rd,far=1.-exp(-t*.028);
+  float g=ns(vec2(p.x*22.,z*22.),1408.)*.6+ns(vec2(p.x*47.,z*47.),3008.)*.4,near=exp(-t*.09);
+  float pd=smoothstep(.36,.66,ns(vec2(p.x*.55+3.,z*.5),32.)*.65+ns(vec2(p.x*1.9,z*2.),128.)*.35);     // where water stands
+  vec2 rp=(vec2(ns(vec2(p.x*7.,z*8.+tm*.0),512.),ns(vec2(p.x*7.+40.,z*8.),512.))-.5)*(1.-pd*.8);
+  vec3 as=vec3(.017,.019,.022)*(.55+.9*g*near)*(1.-.45*pd);
+  // paint
+  float dash=smoothstep(.0,.04,abs(mod(z,4.)-2.)-1.05)*0.+step(mod(z,4.),1.7),wr=.65+.35*ns(vec2(p.x*9.,z*9.),576.);
+  float ln=(smoothstep(.085,.06,abs(abs(p.x)-1.85))*dash+smoothstep(.09,.065,abs(abs(p.x)-5.55)))*wr;
+  // light that falls on the road
+  vec3 li=vec3(.05,.055,.065)+col*.03;
+  float lz=mod(p.z-lamp+16.,32.)-16.;vec2 lq=vec2((p.x*side-5.),lz);li+=vec3(1.,.74,.45)*1.05*exp(-dot(lq*vec2(.32,.26),lq*vec2(.32,.26)));
+  for(int k=0;k<2;k++){float hx=k==0?-.62:.62,fz=-(p.z+2.05);float wd=.28+.3*fz;float q=(p.x-hx)/max(wd,.05);li+=vec3(.95,.98,1.)*on*2.6*step(0.,fz)*exp(-q*q*1.4)*smoothstep(0.,1.6,fz)*exp(-fz*.13);}
+  vec2 bq=vec2(p.x*.62,max(p.z-2.2,0.)*.5);li+=vec3(1.,.07,.05)*(.25+1.7*brk)*on*exp(-dot(bq,bq))*step(2.1,p.z);
+  vec2 uq=vec2(p.x/1.25,p.z/2.45);li+=col*(.35+.5*on)*exp(-pow(dot(uq,uq),1.6)*.9);
+  float sh=exp(-pow(dot(uq*1.1,uq*1.1),3.)*1.2);
+  c=as*(1.-.55*sh)*li*5.+ln*li*.32;
+  // what the wet road mirrors: the car, then the city and the lamps
+  float fr=.05+.95*pow(1.+d.y,5.),wet=mix(.3,1.,pd);
+  vec2 uv=v+rp*vec2(.02,.05)*(.4+near);vec3 m=mix(texture2D(b,uv).rgb*1.1,texture2D(s,v+rp*.008).rgb,pd*.75);
+  c+=m*wet*dimk;
+  vec3 r=normalize(vec3(d.x,-d.y,d.z)+vec3(rp.x,0.,rp.y)*.12);c+=sky(r,1.)*fr*wet*(.55+.75*pd);
+  vec3 lp=vec3(5.6*side,4.2,p.z-lz);vec3 to=normalize(lp-p);c+=vec3(1.,.75,.45)*pow(max(dot(r,to),0.),260.)*wet*.34;
+  c=mix(c,sky(normalize(vec3(d.x,.001,d.z)),1.)*.55,far);
+ }
+ c*=smoothstep(low-.16,low+.1,v.y)*.86+.14;c*=1.-smoothstep(.9,1.,v.y)*top;c+=vec3(.0157,.0314,.0392)*smoothstep(.9,1.,v.y)*top;
+ gl_FragColor=vec4(c,1.);}`;
+  // headlight beams: two soft cones of lit mist
+  var BEAM_V = 'attribute vec3 p,n;attribute float g;uniform mat4 m;uniform vec3 e;varying float f,k;varying vec3 q;void main(){q=p;f=abs(dot(normalize(n),normalize(e-p)));k=g;gl_Position=m*vec4(p,1.);}';
+  var BEAM_F = 'precision mediump float;uniform float a,t;varying float f,k;varying vec3 q;void main(){float i=pow(f,2.2)*pow(1.-k,2.4)*smoothstep(0.,.04,k)*smoothstep(-.05,.35,q.y);i*=.8+.2*sin(q.z*3.+t*1.3+sin(q.x*4.+t));gl_FragColor=vec4(vec3(.8,.92,1.)*i*a,1.);}';
+  function beams() { var v = [], ix = [], N = 20, S = 8, i, j; [-.62, .62].forEach(function (x) { var b = v.length / 7; for (i = 0; i <= S; i++) for (j = 0; j < N; j++) { var u = i / S, a = j / N * 6.2832, R = .07 + u * 1.25, c = Math.cos(a), s = Math.sin(a); v.push(x + (x > 0 ? 1 : -1) * u * .25 + c * R, .72 - u * .35 + s * R * .6, -2.0 - u * 5, c, s * .8, .28, u); } for (i = 0; i < S; i++) for (j = 0; j < N; j++) { var A = b + i * N + j, C = b + i * N + (j + 1) % N; ix.push(A, C, A + N, C, C + N, A + N); } }); return { v: buf(new Float32Array(v)), i: buf(new Uint16Array(ix), 1), n: ix.length }; }
+  function mesh(p, m, st7) { gl.bindBuffer(gl.ARRAY_BUFFER, m.v); [['p', 3, 0], ['n', 3, 12], ['g', 1, 24]].forEach(function (q) { var i = p.a[q[0]]; if (i == null) return; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, q[1], gl.FLOAT, false, 28, q[2]); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }
+  // one street lamp: post, arm and head
+  function post(s) { return lines(path(curve([[0, 0, 0], [0, 2.2, 0], [0, 3.8, 0], [-s * .35, 4.25, 0], [-s * 1.15, 4.35, 0]], 5))); }
+  function lampZ() { return ((road % 32) + 48) % 32 - 16; }                                      // where the nearest street lamp is along the car, metres
+  function night() {
+    var p = P.env, z = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], l = Math.hypot(z[2], z[0]), x = [z[2] / l, 0, -z[0] / l], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]], T = FX.env;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.f); gl.viewport(0, 0, T.w, T.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(p.p); var u = p.u, on = st.on ? 1 : .35;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, FX.mir.t); gl.uniform1i(u.s, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, FX.m2.t); gl.uniform1i(u.b, 1); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform3fv(u.ex, x); gl.uniform3fv(u.ey, y); gl.uniform3fv(u.ez, z); gl.uniform3fv(u.e, eye); gl.uniform3fv(u.col, col); gl.uniform2f(u.of, off[0], off[1]); gl.uniform2f(u.sc, W / H / fit, 1 / fit);
+    gl.uniform1f(u.rd, road % 64); gl.uniform1f(u.lamp, lampZ()); gl.uniform1f(u.on, lightsUp * on); gl.uniform1f(u.brk, brakeNow); gl.uniform1f(u.dimk, port ? .62 : .95); gl.uniform1f(u.low, port ? (st.off ? .1 : .4) : .16); gl.uniform1f(u.top, 0); gl.uniform1f(u.tm, clock % 628); gl.uniform1f(u.side, eye[0] > 0 ? -1 : 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, FX.quad); gl.enableVertexAttribArray(p.a.p); gl.vertexAttribPointer(p.a.p, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  var clock = 0, lightsUp = 0, brakeNow = 0;
+  // energy as light: comets along the cable and axles, drawn in 3D so they glow and show in the wet road
+  function energy(th, k) {
+    if (!st.on) return; var bc = st.b > 0 ? BLUE : GREEN, kf = Math.min(1, Math.abs(st.kw) / 22), wc = st.w < 0 ? GREEN : st.e ? AMBER : BLUE, T = t * 1.15;
+    if (st.b) { var m = st.b > 0 ? 1 : 5; ln(B.cab, bc, (.85 + kf * .6) * k, th * (4.5 + kf * 3), m, T); B.str.forEach(function (o, i) { ln(o, mixc(bc, WHITE, .15), (.35 + kf * .45) * k, th * 2.4, m, T * (1.3 + i * .2) + i * .5); }); }
+    if (st.e) ln(B.shaft, AMBER, 1.1 * k, th * 5, 1, T * 1.4); if (st.w) { var q = st.w > 0 ? 1 : 5; ln(B.axL, wc, 1.0 * k, th * 4.2, q, T); ln(B.axR, wc, 1.0 * k, th * 4.2, q, T); }
+  }
+  function wheels(th, a) {                                              // spokes turn, and smear when fast
+    var n = st.v > 45 ? 3 : 1, k, q; for (k = 0; k < n; k++) { q = []; HUB.forEach(function (h) { var x = h[0] + (h[0] < 0 ? -.1 : .1); for (var i = 0; i < 10; i++) { var c = i / 10 * 6.2832 + spin + k * .11, s = Math.sin, o = Math.cos; q.push([x, TR + s(c) * .04, h[1] + o(c) * .04, x, TR + s(c + .12) * TR * .7, h[1] + o(c + .12) * TR * .7]); } }); var b = lines(q); [[gl.GREATER, .16], [gl.LEQUAL, .8]].forEach(function (z) { gl.depthFunc(z[0]); ln(b, col, z[1] * a / Math.sqrt(n) / (1 + k * .5), th * 2.1); }); drop(b); }
+  }
+  function posts(th) { var L = lampZ(), s = eye[0] > 0 ? -1 : 1, k; for (k = -2; k <= 2; k++) { var z = L + k * 32; if (z < -40 || z > 34) continue; ln(s < 0 ? B.postL : B.postR, [.5, .56, .62], .3, th * 2.2, 4, 0, [s * 6.7, 0, z], 1); ln(B.bulb, [1, .8, .52], 2.4, th * 8, 4, 0, [s * 5.6, 0, z], 1); } }
 
   /* ---------- drawing ---------- */
   function mul(a, b) { var o = new Float32Array(16); for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) o[j * 4 + i] = a[i] * b[j * 4] + a[4 + i] * b[j * 4 + 1] + a[8 + i] * b[j * 4 + 2] + a[12 + i] * b[j * 4 + 3]; return o; }
@@ -172,16 +247,16 @@ var View = (function () {
     var p = P.line, s = 60; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.m, false, M); gl.uniform2f(p.u.r, W / 2, H / 2); gl.uniform1f(p.u.w, w * dpr); gl.uniform3fv(p.u.c, c); gl.uniform1f(p.u.a, a); gl.uniform1f(p.u.mode, mode || 0); gl.uniform1f(p.u.t, tm || 0); gl.uniform3fv(p.u.mv, mv || [0, 0, 0]); gl.uniform1f(p.u.rv, full ? 99 : rv); gl.uniform1f(p.u.sw, sweep);
     gl.bindBuffer(gl.ARRAY_BUFFER, b.v); [['p', 3, 0], ['q', 3, 12], ['k', 2, 24], ['d', 1, 32], ['u0', 3, 36], ['u1', 3, 48]].forEach(function (q) { var i = p.a[q[0]]; if (i == null) return; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, q[1], gl.FLOAT, false, s, q[2]); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.i); gl.drawElements(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0);
   }
-  function shell(c, a, m) { m = m || B.body; var p = P.body; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.m, false, M); gl.uniform3fv(p.u.e, eye); gl.uniform1f(p.u.rv, rv); gl.uniform1f(p.u.tl, place ? .25 : 1); gl.uniform3fv(p.u.c, c); gl.uniform1f(p.u.a, a); gl.bindBuffer(gl.ARRAY_BUFFER, m.v); [['p', 3, 0], ['n', 3, 12], ['g', 1, 24]].forEach(function (q) { var i = p.a[q[0]]; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, q[1], gl.FLOAT, false, 28, q[2]); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }
+  function shell(c, a, m, dk, ev) { m = m || B.body; var p = P.body; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.m, false, M); gl.uniform3fv(p.u.e, eye); gl.uniform1f(p.u.rv, rv); gl.uniform1f(p.u.tl, place ? .25 : 1); gl.uniform3fv(p.u.c, c); gl.uniform1f(p.u.a, a); gl.uniform1f(p.u.dk, dk || 0); gl.uniform1f(p.u.ev, ev || 0); if (ev) { gl.uniform1f(p.u.lz, lampZ()); gl.uniform1f(p.u.ls, eye[0] > 0 ? -1 : 1); } gl.bindBuffer(gl.ARRAY_BUFFER, m.v); [['p', 3, 0], ['n', 3, 12], ['g', 1, 24]].forEach(function (q) { var i = p.a[q[0]]; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, q[1], gl.FLOAT, false, 28, q[2]); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }
   var GREEN = [.22, .9, .58], BLUE = [.36, .68, 1], AMBER = [1, .55, .2], VIO = [.72, .55, 1], WHITE = [1, 1, 1], GREY = [.42, .5, .55], RED = [1, .25, .22];
   function draw() {
     camera(); if (!ok) { photo(); return; } var fine = best && fx(); if (fine) { mirror(Math.max(1.5, H / dpr / 330), st.on ? 1 : .6); gl.bindFramebuffer(gl.FRAMEBUFFER, FX.main.f); } gl.depthMask(true); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    var th = Math.max(1.5, H / dpr / (fine ? 330 : 260)), on = st.on, dim = on ? 1 : .6; if (fine && !(place && place !== 'tires')) { pass(P.up, FX.m2, FX.main, port ? .38 : .8, true); gl.viewport(0, 0, W, H); }
+    var close, th = Math.max(1.5, H / dpr / (fine ? 330 : 260)), on = st.on, dim = on ? 1 : .6; close = place && place !== 'tires'; if (fine) { night(); pass(P.down, FX.env, FX.main, close ? .3 : 1); gl.viewport(0, 0, W, H); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); if (!close) { posts(th); if (st.on) { var pb = P.beam; gl.useProgram(pb.p); gl.uniformMatrix4fv(pb.u.m, false, M); gl.uniform3fv(pb.u.e, eye); gl.uniform1f(pb.u.a, .085 * lightsUp); gl.uniform1f(pb.u.t, clock); mesh(pb, B.beam); } } }
     
     var zb = place === 'battery', ze = place === 'engine', zm = place === 'motor';
     // the shell writes depth only, so lines on the far side can be drawn fainter
-    gl.enable(gl.DEPTH_TEST); gl.colorMask(false, false, false, false); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 4); shell(col, 1); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); gl.depthMask(false);
-    gl.disable(gl.DEPTH_TEST); shell(col, dim * (place && place !== 'tires' ? .45 : 1));
+    gl.enable(gl.DEPTH_TEST); gl.colorMask(false, false, false, false); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 4); shell(col, 1); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); gl.depthMask(false); if (fine && !close) { gl.depthFunc(gl.LEQUAL); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 4); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); shell(col, 1, null, .5); gl.blendFunc(gl.ONE, gl.ONE); shell(col, on ? 1 : .7, null, 0, 1); gl.disable(gl.POLYGON_OFFSET_FILL); }
+    gl.disable(gl.DEPTH_TEST); shell(col, dim * (close ? .45 : fine ? .6 : 1));
     if (fast) { if (!B.still) { var q = [], n, m; for (n = -9; n <= 9; n++) for (m = -9; m < 9; m += 3) { q.push([n, 0, m, n, 0, m + 3], [m, 0, n, m + 3, 0, n]); } B.still = lines(q); q = []; for (n = -10; n < 10; n += 2.5) q.push([-1.75, .005, n, -1.75, .005, n + 1.1], [1.75, .005, n, 1.75, .005, n + 1.1]); B.lane = lines(q); q = []; HUB.forEach(function (h) { var x = h[0] + (h[0] < 0 ? -.1 : .1); G.spoke.forEach(function (k) { q.push([x, TR + k[1], h[1] + k[2], x, TR + k[4], h[1] + k[5]]); }); }); B.sp = lines(q); } ln(B.still, col, .13, th * 1.5, 2, 0, null, 1); ln(B.lane, mixc(col, WHITE, .6), .7, th * 2.6, 2, 0, null, 1); ln(B.sp, col, .4, th * 1.7); if (ze) { var cr = lines(crank()); ln(cr, st.e ? mixc(AMBER, WHITE, .6) : GREY, st.e ? .9 : .4, th * 2); drop(cr); } if (zb) { cr = lines(fanBlades()); ln(cr, WHITE, .6, th * 1.4); drop(cr); } }
     // inside
     var i, lit = on ? Math.max(0, Math.min(14, Math.round(st.soc / 100 * 14))) * 2 : 0, bc = st.b > 0 ? BLUE : GREEN;
@@ -190,10 +265,10 @@ var View = (function () {
     ln(B.pack.l, on ? mixc(bc, WHITE, .25) : GREY, zb ? .6 : on ? .3 : .22, th * 1.6); shell(on ? bc : GREY, .3, B.pack.b);
     var ec = st.e ? AMBER : GREY; shell(ec, st.e ? .55 : ze ? .3 : .14, B.eng.b); ln(B.eng.l, ec, st.e ? (ze ? .5 : .24) : ze ? .42 : .1, th * (ze ? 1.6 : 1.3));
     var mc = on && (st.w || st.b) ? BLUE : GREY; shell(mc, zm ? .45 : .22, B.mot.b); ln(B.mot.l, mc, zm ? .6 : on ? .17 : .1, th * (zm ? 1.6 : 1.3)); shell(on ? VIO : GREY, .5, B.b12.b); ln(B.b12.l, on ? VIO : GREY, on ? .5 : .28, th * 1.4);
-    ln(B.cab, on && st.b ? bc : GREY, on && st.b ? .4 : .22, th * 3);
+    ln(B.cab, on && st.b ? bc : GREY, on && st.b ? .4 : .22, th * 3); if (fine) energy(th, 1);
     // drawn lines: far side faint, near side bright
     gl.enable(gl.DEPTH_TEST);
-    [[gl.GREATER, .17], [gl.LEQUAL, .76]].forEach(function (z) { gl.depthFunc(z[0]); var a = z[1] * dim * (place && place !== 'tires' ? .5 : 1); ln(B.shell, col, a, th * 2.1); ln(B.tire, col, a * .8, th * 2); ln(B.lamp, mixc(col, WHITE, .75), a * .72, th * 2.3); ln(B.tail, RED, a * .75, th * 2.2); }); gl.depthFunc(gl.LEQUAL); if (fine) glow();
+    [[gl.GREATER, .17], [gl.LEQUAL, .76]].forEach(function (z) { gl.depthFunc(z[0]); var a = z[1] * dim * (place && place !== 'tires' ? .5 : 1); ln(B.shell, col, a, th * 2.1); ln(B.tire, col, a * .8, th * 2); ln(B.lamp, mixc(col, WHITE, .75), a * .72, th * 2.3); ln(B.tail, RED, a * (.75 + brakeNow * 2.2), th * (2.2 + brakeNow * 1.6)); }); if (fine && (!place || place === 'tires')) wheels(th, dim); gl.depthFunc(gl.LEQUAL); if (fine) glow();
   }
 
   /* ---------- the moving layer ---------- */
@@ -206,7 +281,7 @@ var View = (function () {
   function floor(a, h) { a.forEach(function (s) { var p = pj(s[0], 0, s[1]), q = pj(s[2], 0, s[3]), w = (p[2] + q[2]) / 2; if (p[2] < .5 || q[2] < .5 || w > 11) return; var k = h[w < 6.5 ? 0 : w < 8.8 ? 1 : 2]; k.moveTo(p[0], p[1]); k.lineTo(q[0], q[1]); }); return h; }
   function three() { return [new Path2D(), new Path2D(), new Path2D()]; }
   function project() {                                                // once for each new view
-    var a = [], i, k; for (i = -9; i <= 9; i++) for (k = -9; k < 9; k += 1.5) a.push([i, k, i, k + 1.5]); X.gz = floor(a, three());
+    var a = [], i, k; if (!best) for (i = -9; i <= 9; i++) for (k = -9; k < 9; k += 1.5) a.push([i, k, i, k + 1.5]); X.gz = floor(a, three());
     ['cab', 'shaft', 'axL', 'axR'].forEach(function (n) { X[n] = poly(G[n]); }); X.str = G.str.map(poly); X.air = G.air.map(poly); X.tail = segs(G.tail || []);
     X.wh = HUB.map(function (h, i) { var x = h[0] + (h[0] < 0 ? -.1 : .1), c = pj(x, TR, h[1]), u = pj(x, TR, h[1] + .1), v = pj(x, TR + .1, h[1]); return { x: c[0], y: c[1], m: [(u[0] - c[0]) * 10, (u[1] - c[1]) * 10, (v[0] - c[0]) * 10, (v[1] - c[1]) * 10], near: h[0] * Math.sin(yaw) > 0, ok: Math.min(c[2], u[2], v[2]) > .3 }; });
   }
@@ -234,15 +309,15 @@ var View = (function () {
     mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, mw, mh); if (st.off) return; mx.globalCompositeOperation = 'lighter'; mx.lineCap = 'round';
     var u = mh / 720, th = Math.max(1, 1.25 * u), on = st.on, i, k, a = [], g = three(), r = road % 1, lite = mixc(col, WHITE, .6);
     if (rv < 9) { if (rv < 2.4) return; }
-    for (i = -9; i <= 9; i++) for (k = -9; k < 9; k += 3) a.push([k, i + r, k + 3, i + r]); floor(a, g); [.3, .17, .07].forEach(function (v, n) { stroke(X.gz[n], col, v, th); stroke(g[n], col, v, th); });
+    if (!best) { for (i = -9; i <= 9; i++) for (k = -9; k < 9; k += 3) a.push([k, i + r, k + 3, i + r]); floor(a, g); [.3, .17, .07].forEach(function (v, n) { stroke(X.gz[n], col, v, th); stroke(g[n], col, v, th); });
     a = []; r = road % 2.5; for (k = -10; k < 10; k += 2.5) { a.push([-1.75, k + r, -1.75, k + r + 1.1], [1.75, k + r, 1.75, k + r + 1.1]); } g = floor(a, three()); [.95, .5, .2].forEach(function (v, n) { stroke(g[n], lite, v, th * 1.9); });
-    if (hole) { var hx = hole[0] * mw, hy = hole[1] * mh, hr = hole[2] * mw; mx.globalCompositeOperation = 'destination-out'; g = mx.createRadialGradient(hx, hy, hr * .8, hx, hy, hr * 1.25); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); mx.fillStyle = g; mx.fillRect(hx - hr * 1.25, hy - hr * 1.25, hr * 2.5, hr * 2.5); mx.globalCompositeOperation = 'lighter'; }   // keep the road out of the speed dial
+    if (hole) { var hx = hole[0] * mw, hy = hole[1] * mh, hr = hole[2] * mw; mx.globalCompositeOperation = 'destination-out'; g = mx.createRadialGradient(hx, hy, hr * .8, hx, hy, hr * 1.25); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); mx.fillStyle = g; mx.fillRect(hx - hr * 1.25, hy - hr * 1.25, hr * 2.5, hr * 2.5); mx.globalCompositeOperation = 'lighter'; } }   // keep the road out of the speed dial
     // wheels: the spokes are turned flat, then squeezed into place
-    if (!place || place === 'tires') { X.wh.forEach(function (w) { if (!w.ok) return; mx.setTransform(w.m[0], w.m[1], w.m[2], w.m[3], w.x, w.y); mx.beginPath(); for (var n = 0; n < 10; n++) { var c = n / 10 * 6.2832 + spin; mx.moveTo(Math.cos(c) * .04, Math.sin(c) * .04); mx.lineTo(Math.cos(c + .12) * TR * .7, Math.sin(c + .12) * TR * .7); } mx.setTransform(1, 0, 0, 1, 0, 0); mx.strokeStyle = rgba(col, w.near ? .8 : .2); mx.lineWidth = th * 1.15; mx.stroke(); }); }
+    if (!best && (!place || place === 'tires')) { X.wh.forEach(function (w) { if (!w.ok) return; mx.setTransform(w.m[0], w.m[1], w.m[2], w.m[3], w.x, w.y); mx.beginPath(); for (var n = 0; n < 10; n++) { var c = n / 10 * 6.2832 + spin; mx.moveTo(Math.cos(c) * .04, Math.sin(c) * .04); mx.lineTo(Math.cos(c + .12) * TR * .7, Math.sin(c + .12) * TR * .7); } mx.setTransform(1, 0, 0, 1, 0, 0); mx.strokeStyle = rgba(col, w.near ? .8 : .2); mx.lineWidth = th * 1.15; mx.stroke(); }); }
     if (!on) return; var bc = st.b > 0 ? BLUE : GREEN, kf = Math.min(1, Math.abs(st.kw) / 22), dir = st.b > 0 ? 1 : -1, wc = st.w < 0 ? GREEN : st.e ? AMBER : BLUE;
-    if (st.b) { if (!calm) X.str.forEach(function (o, i) { mx.setLineDash([9 * u, 13 * u]); mx.lineDashOffset = -dir * t * (52 + i * 9) * u; stroke(o.h, mixc(bc, WHITE, .35), .3 + kf * .4, th * 1.2); }); mx.setLineDash([]); flow(X.cab, bc, 6 + kf * 6, t * 1.5, dir); }
+    if (!best) { if (st.b) { if (!calm) X.str.forEach(function (o, i) { mx.setLineDash([9 * u, 13 * u]); mx.lineDashOffset = -dir * t * (52 + i * 9) * u; stroke(o.h, mixc(bc, WHITE, .35), .3 + kf * .4, th * 1.2); }); mx.setLineDash([]); flow(X.cab, bc, 6 + kf * 6, t * 1.5, dir); }
     if (st.e) flow(X.shaft, AMBER, 6, t * 1.6, 1); if (st.w) { flow(X.axL, wc, 5, t * 1.5, st.w); flow(X.axR, wc, 5, t * 1.5, st.w); }
-    if (st.brake) stroke(X.tail, RED, .8, th * 2.6);
+    if (st.brake) stroke(X.tail, RED, .8, th * 2.6); }
     if (st.v > 18 && !place && !calm) { var al = Math.min(.5, (st.v - 18) / 110); X.air.forEach(function (o, i) { if (o.n < 9) return; mx.setLineDash([54 * u, 92 * u]); mx.lineDashOffset = -t * (40 + st.v * 1.5) * u - i * 47; stroke(o.h, lite, al, th * 1.1); }); mx.setLineDash([]); }
     if (place === 'engine') { stroke(segs(crank()), st.e ? mixc(AMBER, WHITE, .6) : GREY, st.e ? .85 : .4, th * 1.3); if (st.e) CX.forEach(function (x, i) { var f = Math.max(0, Math.sin(phase * .5 + [0, 4.712, 1.571, 3.142][i])); f *= f * f; if (f < .05) return; var p = pj(x, .69, CZ), q = 34 * u * f; mx.globalAlpha = f; mx.drawImage(dot(AMBER), p[0] - q, p[1] - q, q * 2, q * 2); mx.globalAlpha = 1; }); }
     if (place === 'battery') stroke(segs(fanBlades()), WHITE, .6, th * 1.1);
@@ -254,11 +329,11 @@ var View = (function () {
   function turn(a, b) { return b + Math.round((a - b) / 6.2832) * 6.2832; }           // the short way round
   var A = {
     // fly to a part, or '' for the whole car
-    look: function (n) { if (!ok) n = ''; place = n || ''; goal = PLACES[n] || HOME; if (port && n === 'tires') goal = { d: 9, x: 0, y: .3, z: 0, yaw: 1.5708, pitch: 1.33 }; yawT = turn(yaw, goal.yaw); pitchT = goal.pitch; touched = 0; }, onTap: function (f) { tap = f; }, reveal: function () { rv = -2.6; },
+    look: function (n) { if (!ok) n = ''; place = n || ''; goal = PLACES[n] || HOME; if (port && n === 'tires') goal = { d: 9, x: 0, y: .3, z: 0, yaw: 1.5708, pitch: 1.33 }; yawT = turn(yaw, goal.yaw); pitchT = goal.pitch; touched = 0; }, onTap: function (f) { tap = f; }, reveal: function () { rv = -2.6; woke = Date.now(); if (best) { cam.d = goal.d + 3.2; yaw = goal.yaw + 1.15; pitch = .1; yawT = goal.yaw; pitchT = goal.pitch; touched = 0; lightsUp = 0; } },
     init: function (c, m, moved) {
       cv = c; mc2 = m; mx = m.getContext('2d'); pic = new Image(); pic.onload = function () { stale = true; moved(); }; try { gl = cv.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: window.PF && !PF.ios ? 'low-power' : 'high-performance' }); if (!gl) throw new Error('no WebGL'); P.body = prog(BODY_V, BODY_F); P.line = prog(LINE_V, LINE_F); build(); ok = true; } catch (e) { if (window.console) console.warn(e.message); ok = false; var c2 = c.cloneNode(false); c.parentNode.replaceChild(c2, c); cv = c2; pg = cv.getContext('2d'); G.cab = 0; paths(); weak = fast = true; pic.src = 'car.webp'; return false; }
       cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; }); cv.addEventListener('webglcontextrestored', function () { P.body = prog(BODY_V, BODY_F); P.line = prog(LINE_V, LINE_F); P.down = null; FX = null; B = {}; build(); ok = true; stale = true; moved(); });
-      cv.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY, yawT, pitchT]; down = [e.clientX, e.clientY, Date.now()]; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+      cv.addEventListener('pointerdown', function (e) { woke = Date.now(); moved(); drag = [e.clientX, e.clientY, yawT, pitchT]; down = [e.clientX, e.clientY, Date.now()]; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
       cv.addEventListener('pointermove', function (e) { if (!drag || Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 8) return; yawT = drag[2] + (e.clientX - drag[0]) * .008; pitchT = Math.max(.04, Math.min(1.35, drag[3] + (e.clientY - drag[1]) * .006)); touched = Date.now(); moved(); });
       ['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, function (e) { drag = null; if (n === 'pointerup' && down && Date.now() - down[2] < 400 && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 8) hit(e.clientX, e.clientY); down = null; }); });
       return true;
@@ -274,7 +349,11 @@ var View = (function () {
       if (Math.abs(yawT - yaw) + Math.abs(pitchT - pitch) > .0008) { var kk = snap ? 1 : touched ? k : Math.min(1, dt * 3.4); yaw += (yawT - yaw) * kk; pitch += (pitchT - pitch) * kk; turned = true; }
       if (Math.abs(colT[0] - col[0]) + Math.abs(colT[1] - col[1]) + Math.abs(colT[2] - col[2]) > .01) { if (!weak) { col = mixc(col, colT, Math.min(1, dt * 3.5)); stale = true; } else if (now - drewAt > 500) { col = colT; stale = true; } mv = true; }
       if (!still) { if (st.v > .5) { road += st.v / 3.6 * dt * .35; spin -= Math.min(st.v / 3.6 / TR * .5, 6.5) * dt; mv = true; } if (st.on && (st.b || st.e || st.w)) { t += dt * (1 + Math.min(1.2, Math.abs(st.kw) / 25)); mv = true; } if (st.on && st.fan && place === 'battery') { fanTurn += (1.5 + st.fan / 12) * dt; mv = true; } if (st.e) phase += Math.min(24, st.rpm / 60 * 1.1) * dt; }
-      if (best && !still && st.on && st.v > 3 && !place) { sweepT += dt; if (sweepT > 7) sweepT = 0; var sg = sweepT < 1.5 ? -2.7 + sweepT * 3.6 : 40; if (sg !== sweep) { sweep = sg; stale = true; } } else if (sweep !== 40) { sweep = 40; stale = true; }      // now and then a light runs over the car
+      if (best && ok) {                                                 // the night is always alive: rain-wet light, a slow drift of the camera, a slow turn while waiting
+        var go = !still && (st.on || now - woke < 120000); if (go) clock += dt; lightsUp += ((rv > 2 ? 1 : 0) - lightsUp) * Math.min(1, dt * 2.5); brakeNow += ((st.brake && st.on ? 1 : 0) - brakeNow) * Math.min(1, dt * 9);
+        if (go && !drag && !place && !touched) { if (st.off) yaw = yawT = yawT + dt * .1; else { yaw += Math.cos(clock * .21) * .012 * dt; pitch += Math.sin(clock * .17) * .005 * dt; } turned = true; }
+        sweep = 40; if (go) { stale = true; mv = true; }
+      }
       if (turned) { stale = true; mv = true; }
       // the car itself: a weak screen waits half a second between redraws, unless the view was moved
       if (stale) { if (weak && !turned && now - drewAt < 500) mv = true; else { stale = false; busy = true; draw(); ver++; drawn++; drewAt = now; project(); mv = true; } }

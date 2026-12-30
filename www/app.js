@@ -77,8 +77,18 @@
   function day(t) { var d = new Date(t); return d.getDate() + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]; }
   function lowTire() { var t = tp(); return t ? t.map(function (v) { return v * .145038 < cfg.low; }) : []; }
   var tintNow = '', ribAt = 0, part = '', partAt = 0, lastV = 0, endTint = [.2, .92, .58];
+  // the last minute of power: engine as an amber area, battery as a line above (giving) or below (filling) the middle
+  var mins = [], hiAt = 0, tab = false;
+  function graph(d, live) {
+    if (!live) { mins = []; hiAt = 0; } var n = Date.now(), c = $('his'); if (live && d.on && n - hiAt > 480) { hiAt = n; mins.push([n, d.kw || 0, d.ek || 0]); while (mins.length && n - mins[0][0] > 61000) mins.shift(); }
+    var on = tab && page === 'flow' && !part && mins.length > 2; $('hisB').hidden = !on; if (!on) return; var q = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * q), h = Math.round(c.clientHeight * q), g = c.getContext('2d'); if (!w) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.clearRect(0, 0, w, h);
+    var top = 12; mins.forEach(function (p) { top = Math.max(top, Math.abs(p[1]), p[2]); }); var m = h * .62, X = function (p) { return w - (n - p[0]) / 60000 * w; }, Y = function (v) { return v > 0 ? m - v / top * (m - 3 * q) : m - v / top * (h - m - 2 * q); };
+    g.beginPath(); g.moveTo(X(mins[0]), m); mins.forEach(function (p) { g.lineTo(X(p), Y(p[2])); }); g.lineTo(X(mins[mins.length - 1]), m); g.fillStyle = 'rgba(255,156,69,.45)'; g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, m, w, Math.max(1, q * .5));
+    g.lineWidth = 2 * q; g.lineJoin = g.lineCap = 'round'; for (var i = 1; i < mins.length; i++) { g.strokeStyle = mins[i][1] < -.4 ? '#38e694' : '#5cadff'; g.beginPath(); g.moveTo(X(mins[i - 1]), Y(mins[i - 1][1])); g.lineTo(X(mins[i]), Y(mins[i][1])); g.stroke(); }
+  }
   function show() {
     var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live'; $('app').classList.toggle('idle', Link.state === 'off' && !live); if (tintNow !== m[3]) doc.documentElement.style.setProperty('--c', tintNow = m[3]);
+    graph(d, live);
     var end = !$('fin').hidden; View.tint(end ? endTint : m[2]); View.set('on', d.on || end); View.set('b', d.b); View.set('e', d.e ? 1 : 0); View.set('w', d.w); View.set('soc', s.soc || 0); View.set('v', d.on ? d.v : 0); View.set('kw', d.kw || 0); View.set('rpm', s.rpm || 0); View.set('fan', d.on ? s.fan || 0 : 0); View.set('brake', d.on && d.v < lastV - .4 && !d.e); if (d.on) lastV = d.v;
     var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; if (i >= 0) txt($('tyre'), WH[i] + ' tire ' + Pt(tp()[i]) + ' ' + cfg.tire);
     if (page === 'flow') {
@@ -216,15 +226,17 @@
   var port = false, REM = 16, cap = 2, seen = -1, lv = 2, GAP = [85, 44, 28, 0], fps = 0, TOPL = window.PF && !PF.ios ? 2 : 3;
   // drawing levels: 3 best, 2 full, 1 light, 0 lightest. Auto starts a car screen on light, then goes by how fast it really draws
   function level(n, keep) { lv = n; cap = n > 1 ? (window.PF && !PF.ios ? 1.25 : 2) : 1; View.level(n); $('app').classList.toggle('calm', n < 2); if (keep && cfg.draw === 'auto') { cfg.lv = n; save(); } }
-  function startLevel() { if (!cfg.g26) { cfg.g26 = 1; if (TOPL > 2) cfg.lv = cfg.top = null; } level(cfg.draw === 'best' ? TOPL : cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF ? PF.ios ? 3 : 1 : 2); }
+  var trim = 0;                                                             // a tired tablet first gets fewer dots, then the next lower level
+  function startLevel() { trim = 0; if (!cfg.g26) { cfg.g26 = 1; if (TOPL > 2) cfg.lv = cfg.top = null; } level(cfg.draw === 'best' ? TOPL : cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF ? PF.ios ? 3 : 1 : 2); }
   var wn = 0, wt = 0, lastRaw = 0, good = 0, bad = 0;
   function watch(now) {                                                   // the time between screen refreshes tells how hard the unit is working
     var g = now - lastRaw; lastRaw = now; if (g > 700 || g <= 0) return; wn++; wt += g; if (wn < 30) return; var a = wt / wn; wn = wt = 0; fps = Math.round(1000 / Math.max(a, GAP[lv]));
+    if (lv > 2 && a > 24 && !trim) { trim = 1; cap = 1.4; size(); return; }
     if (cfg.draw !== 'auto') return; if (a > (lv > 2 ? 24 : 36) && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < TOPL && lv < (cfg.top == null ? TOPL : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
   }
   function size() {
     if (!$('tpS').hidden && doc.activeElement && doc.activeElement.tagName === 'INPUT') return;      // the keyboard is open: keep the layout
-    var w = innerWidth, h = innerHeight; port = h > w; REM = port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
+    var w = innerWidth, h = innerHeight; port = h > w; body.classList.toggle('night', lv > 2); REM = port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var hd = doc.querySelector('header'), nv = $('nav'); if (port && nv.parentNode === hd) $('app').appendChild(nv); else if (!port && nv.parentNode !== hd) hd.insertBefore(nv, hd.firstChild); tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
     var idle = $('app').classList.contains('idle'), a = w / h;
     if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? .4 : 13 * REM / h)) * 2 });
     else View.size({ hole: idle ? null : [(1.2 + 7.5) * REM / w, (3.6 + 2.6 + 7.6) * REM / h, 7.6 * REM / w], max: cap, fit: Math.min(3.1, (tab ? 2.02 : 1.62) * a), x: idle ? (tab ? .14 : .24) : tab ? .12 : .1, y: tab ? (idle ? -.2 : -.1) : idle ? -.02 : .05 });
