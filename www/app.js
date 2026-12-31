@@ -69,6 +69,17 @@
   var ARC = 247.4, ARCS = 410;                                                    // lengths of the half power arc and the speed arc
   function arc(e, len, f) { e.style.strokeDasharray = Math.max(.01, f * len).toFixed(1) + ' 2000'; }
   function r(l, b, s) { return '<div class="r"><span>' + l + '</span><b>' + b + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div>'; }
+  // the row of readings: each cell is changed by itself, so the power bar can glide
+  function cells(a) { var h = $('strip'); if (!h._c || h._c[0].parentNode !== h) { h.innerHTML = ''; h._h = null; h._c = a.map(function () { var e = el('div', 'r'); h.appendChild(e); return e; }); h._c[1].id = 'pf'; h._c[1].innerHTML = '<span><em></em><em></em></span><div class="mix"><i><b></b></i><i><b></b></i></div><em><em></em><em></em></em>'; } a.forEach(function (x, i) { if (x) put(h._c[i], x.slice(15, -6)); }); }
+  // where the power comes from (engine and battery), or where the engine's power goes when it also fills the battery
+  function split(d) {
+    var e = $('pf'), t = e.children, q = t[1].children, k = d.kw || 0, A = 0, B = 0, a = '', b = '', c = '', l = null, z;
+    if (!d.on) { a = 'Power'; l = '–'; } else if (d.e && k < -.3) { A = Math.max(0, d.ek + k); B = -k; a = 'Wheels'; b = 'Battery'; c = 'fill'; if (A < .5) { A = 0; a = ''; l = 'Engine fills it'; } } else if (d.e && k > .3) { A = d.ek; B = k; a = 'Engine'; b = 'Battery'; }
+    else if (d.e) { A = d.ek; a = 'Engine'; l = 'All engine'; } else if (k < -.3) { B = -k; b = 'Into battery'; c = 'fill'; l = d.mv ? 'Slowing down' : 'Charging'; } else if (k > .3) { B = k; b = 'Battery'; l = 'All battery'; } else { a = 'Power'; l = 'Resting'; }
+    z = A + B; var p = z > .05 ? Math.round(A / z * 100) : 0, w = z > .05 ? 100 - p : 0; if (A && B) { p = Math.max(4, Math.min(96, p)); w = 100 - p; }
+    var n = function (v, o) { return (v < 9.95 ? v.toFixed(1) : Math.round(v)) + (o < 55 ? '' : ' kW'); };
+    e.className = 'r ' + c + (A && B ? ' two' : A || B ? '' : ' none'); txt(t[0].children[0], a); txt(t[0].children[1], b); q[0].style.width = p + '%'; q[1].style.width = w + '%'; txt(q[0].firstChild, p > 24 ? n(A, p) : ''); txt(q[1].firstChild, w > 24 ? n(B, w) : ''); txt(t[2].children[0], l || p + '%'); txt(t[2].children[1], l ? '' : w + '%'); e.setAttribute('aria-label', [a, b, l || p + '% ' + w + '%'].join(' '));
+  }
   function sm(x) { return '<small>' + x + '</small>'; }
   function hm(s) { var m = Math.floor(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
   // tire pressures: the car's own, or the four numbers typed in by hand (kPa, front left, front right, rear left, rear right)
@@ -103,13 +114,10 @@
       txt($('spd').firstChild, d.on ? n0(D(d.v)) : '–'); txt($('spd').lastChild, mi() ? 'mph' : 'km/h'); txt($('mode').firstChild, m[0] || (live ? 'Reading the car' : Link.state === 'wait' ? 'Connecting' : '')); var ln = line(), warm = d.mode === 'ev' && ln && d.kw > ln * .82; txt($('mode').lastChild, warm ? 'Ease off to keep the engine off' : m[1]); $('lim').style.opacity = ln ? 1 : 0; if (ln) $('lim').style.transform = 'rotate(' + (Math.sqrt(Math.min(1, ln / 40)) * 135).toFixed(1) + 'deg)';
       txt($('kw').lastChild, 'kW'); txt($('kw').firstChild, d.kw == null ? '–' : Math.abs(d.kw).toFixed(1)); txt($('dir'), d.kw == null ? 'Battery power' : d.b > 0 ? 'out of the battery' : d.b < 0 ? 'into the battery' : 'battery resting');
       if (part) detail(s, d); else {
-      var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212'), tot = d.ek + Math.max(0, d.kw || 0), es = tot > .3 ? Math.round(d.ek / tot * 100) : null;
-      if (small) put($('strip'), r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A')) + '<div class="r"><span>' + (es == null ? (d.b < 0 && d.mv ? 'Slowing down' : 'Power: resting') : es > 98 ? 'All engine' : es < 2 ? 'All battery' : 'Engine ' + es + '%') + '</span><div class="mix"><i style="width:' + (es || 0) + '%"></i><i style="width:' + (es == null ? 0 : 100 - es) + '%"></i></div></div>' +
-        r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L') + (s.fuel == null ? '' : sm(n0(s.fuel / TANK * 100) + '%'))) + r(s.coolant > 104 ? '<span class="bad">Too hot</span>' : 'Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp)) + r('Trip, ' + D(T.km).toFixed(1) + ' ' + U(), eco(kmpl(T)) + sm(mi() ? 'mpg' : 'km/L')) + r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh')));
-      else put($('strip'), r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : '') +
-        '<div class="r"><span>Power from</span><div class="mix"><i style="width:' + (es || 0) + '%"></i><i style="width:' + (es == null ? 0 : 100 - es) + '%"></i></div><em>' + (es == null ? (d.b < 0 && d.mv ? 'Slowing down' : 'Resting') : es > 98 ? 'All engine' : es < 2 ? 'All battery' : 'Engine ' + es + '%') + '</em></div>' +
-        r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), s.fuel == null ? '' : n0(s.fuel / TANK * 100) + '% full') + r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? '' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal') +
-        r('This trip', D(T.km).toFixed(1) + sm(U()), hm(T.t) + ', ' + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')) + r('Battery energy', '<span class="up">' + n0(T.out) + '</span>' + sm('Wh used'), '<span class="dn">' + n0(T.back) + ' Wh</span> from braking'));
+      var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212');
+      cells([r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : 'Pack –'), null,
+        r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), s.fuel == null ? 'Reading' : n0(s.fuel / TANK * 100) + '% full'), r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? 'Reading' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal'),
+        r('This trip', D(T.km).toFixed(1) + sm(U()), (small ? '' : hm(T.t) + ', ') + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')), r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh'), '<span class="up">' + n0(T.out) + ' Wh</span> used')]); split(d);
       }
       if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2) { ribAt = Date.now(); ribbon($('rib'), T.rib || [], 600); }
       $('tBat').children[0].textContent = s.soc == null ? '' : Math.round(s.soc) + '%'; $('tBat').children[1].textContent = '';
@@ -252,9 +260,9 @@
     if (!$('tpS').hidden && doc.activeElement && doc.activeElement.tagName === 'INPUT') return;      // the keyboard is open: keep the layout
     var w = innerWidth, h = innerHeight; port = h > w; body.classList.toggle('night', lv > 2); small = Math.min(w, h) < 400 && Math.max(w, h) < 740; $('app').classList.toggle('sm', small);
     GAP[3] = small ? 28 : 0;                                              // a phone from before 2018: a steady 30 pictures a second keeps it cool
-    REM = small ? port ? Math.min(w / 25, h / 44.4) : Math.min(h / 28.6, w / 50.5) : port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var hd = doc.querySelector('header'), nv = $('nav'); if (port && nv.parentNode === hd) $('app').appendChild(nv); else if (!port && nv.parentNode !== hd) hd.insertBefore(nv, hd.firstChild); tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
+    REM = small ? port ? Math.min(w / 25, h / 45.9) : Math.min(h / 29.3, w / 50.5) : port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var hd = doc.querySelector('header'), nv = $('nav'); if (port && nv.parentNode === hd) $('app').appendChild(nv); else if (!port && nv.parentNode !== hd) hd.insertBefore(nv, hd.firstChild); tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
     var idle = $('app').classList.contains('idle'), a = w / h;
-    if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? small && !$('fin').hidden ? .24 : .4 : (small ? 11.2 : 13) * REM / h)) * 2 });
+    if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? small && !$('fin').hidden ? .24 : .4 : (small ? 10.9 : 13) * REM / h)) * 2 });
     else View.size({ hole: idle ? null : small ? [(1.2 + 6.5) * REM / w, (3.6 + .6 + 6.6) * REM / h, 6.6 * REM / w] : [(1.2 + 7.5) * REM / w, (3.6 + 2.6 + 7.6) * REM / h, 7.6 * REM / w], max: cap, fit: Math.min(3.1, (tab ? 2.02 : 1.62) * a), x: idle ? (tab ? .14 : .24) : tab ? .12 : .1, y: tab ? (idle ? -.2 : -.1) : idle ? -.02 : .05 });
     show(); kick();
   }
