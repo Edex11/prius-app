@@ -86,7 +86,7 @@ var Link = (function () {
   }
   var gs = { at: 0, miss: 0 };
   async function gear() {
-    var n = Date.now(), E = elm; if (gs.off || n - gs.at < (gs.miss > 6 ? 300000 : gs.miss > 2 ? 30000 : (L.s.speed || 0) < 3 ? 900 : 3500)) return; var v = null;
+    var n = Date.now(), E = elm; if (gs.off || n - gs.at < (gs.miss > 6 ? 300000 : gs.miss > 2 ? 30000 : (L.s.speed || 0) < 3 ? 350 : 2000)) return; var v = null;
     if (!/OK/.test(await E.ask('ATCRA127'))) { gs.off = true; note('gear', 'this adapter cannot listen'); } else { if (/OK/.test(await E.ask('ATCAF0'))) v = await E.hear(lever, 400); for (var i = 0; i < 3 && !/OK/.test(await E.ask('ATCAF1')); i++); }
     for (i = 0; i < 3 && !/OK/.test(await E.ask('ATAR')); i++); gs.at = Date.now(); if (v == null) { if (++gs.miss > 1) L.s.gear = null; } else { gs.miss = 0; L.s.gear = 'PRNDB'.charAt(v); }
   }
@@ -164,7 +164,7 @@ var Link = (function () {
 
   /* ---------- a pretend Prius that answers the same questions, for the demo ---------- */
   function fake() {
-    var m = { t: 0, v: 0, soc: 58, a: 0, rpm: 0, maf: 0, eng: false, fuel: 31.5, cool: 42, at: Date.now(), h: '' }, plan = [[0, 5], [32, 12], [46, 12], [18, 7], [0, 5], [62, 16], [92, 24], [84, 12], [40, 9], [55, 10], [0, 6]], pi = 0, pl = 5, d = 0;
+    var m = { t: 0, v: 0, soc: 58, a: 0, rpm: 0, maf: 0, eng: false, fuel: 31.5, cool: 42, at: Date.now(), h: '' }, plan = [[0, 8], [32, 12], [46, 12], [18, 7], [0, 5], [62, 16], [92, 24], [84, 12], [40, 9], [55, 10], [0, 6]], pi = 0, pl = 8, d = 0;
     function hx(n, w) { return ('0000' + Math.max(0, Math.round(n)).toString(16).toUpperCase()).slice(-(w || 2)); }
     function step() {
       var now = Date.now(), dt = Math.min(1, (now - m.at) / 1000); m.at = now; m.t += dt; if ((pl -= dt) < 0) { pi = (pi + 1) % plan.length; pl = plan[pi][1]; }
@@ -186,7 +186,7 @@ var Link = (function () {
       if (q === '7502105') return '6105' + [0, 176, 0, 174, 0, 171, 0, 173].map(function (x) { return hx(x); }).join(''); if (q === '7502106') return '6106' + [0, 74, 0, 74, 0, 72, 0, 72].map(function (x) { return hx(x); }).join('');
       return 'NO DATA';
     }
-    var mon = 0; function lev() { step(); var g = m.v < .5 && m.t < 4 || !plan[pi][0] && m.v < .5 && pl > 1.5 ? 0 : m.v > 30 && m.v > plan[pi][0] + 14 ? 4 : 3, b = [0, 16, 0, 0, 0, g * 16, Math.floor(m.t * 20) & 255], n = 48; b.forEach(function (x) { n += x; }); return b.concat(n & 255).map(function (x) { return hx(x); }).join(''); }
+    var mon = 0; function lev() { step(); var g = m.v < .5 && m.t > 2.6 && m.t < 5 ? 1 : m.v < .5 && m.t >= 5 && m.t < 6.4 ? 2 : m.v < .5 && m.t < 7 || !plan[pi][0] && m.v < .5 && pl > 1.5 ? 0 : m.v > 30 && m.v > plan[pi][0] + 14 ? 4 : 3, b = [0, 16, 0, 0, 0, g * 16, Math.floor(m.t * 20) & 255], n = 48; b.forEach(function (x) { n += x; }); return b.concat(n & 255).map(function (x) { return hx(x); }).join(''); }
     var t = { name: 'Demo drive', write: async function (s) { if (mon) { clearInterval(mon); mon = 0; setTimeout(function () { if (t.onData) t.onData('STOPPED\r\r>'); }, 14); return; } if (s.trim() === 'ATMA') { mon = setInterval(function () { if (t.onData) t.onData(lev() + '\r'); }, 25); return; } var r = ans(s.trim()); setTimeout(function () { if (t.onData) t.onData(r + '\r\r>'); }, 14); }, close: function () { clearInterval(mon); } }; return t;
   }
 

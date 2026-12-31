@@ -10,7 +10,7 @@
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
   /* ---------- saved on this device ---------- */
-  var cfg = { draw: 'auto', dist: 'km', tire: 'psi', temp: 'C', low: 30, sway: 'on', trips: [], mine: null };
+  var cfg = { theme: 'dark', scene: 'city', paint: 'white', draw: 'auto', dist: 'km', tire: 'psi', temp: 'C', low: 30, sway: 'on', trips: [], mine: null };
   try { var o0 = JSON.parse(localStorage.getItem('flow1') || '{}'); for (var k0 in o0) cfg[k0] = o0[k0]; } catch (e) {}
   function save() { try { localStorage.setItem('flow1', JSON.stringify(cfg)); } catch (e) {} }
   var mi = function () { return cfg.dist === 'mi'; }, U = function () { return mi() ? 'mi' : 'km'; };
@@ -43,7 +43,7 @@
   var LET = { ready: 'r', ev: 'e', regen: 'b', both: 'h', engine: 'g', charge: 'c' }, COL = { r: '#4a5a62', e: '#38e694', b: '#2fdcd6', h: '#5cadff', g: '#ff9c45', c: '#ffd047' }, NAME = { e: 'Electric', b: 'Braking', h: 'Hybrid', g: 'Engine', c: 'Charging' };
   function squeeze(a) { var tot = 0, o = []; a.forEach(function (x) { tot += x[1]; }); var min = tot / 120; a.forEach(function (x) { var l = o[o.length - 1]; if (l && (l[0] === x[0] || x[1] < min)) l[1] += x[1]; else o.push([x[0], x[1]]); }); return o.map(function (x) { return [x[0], Math.round(x[1])]; }); }
   function ribbon(cv, a, secs) {
-    var q = Math.min(devicePixelRatio || 1, 2), W = Math.round(cv.clientWidth * q), H = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), tot = 0, x = W; if (!W) return; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, 0, W, H);
+    var q = Math.min(devicePixelRatio || 1, 2), W = Math.round(cv.clientWidth * q), H = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), tot = 0, x = W; if (!W) return; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H; g.clearRect(0, 0, W, H); g.fillStyle = lit ? 'rgba(10,30,35,.14)' : 'rgba(255,255,255,.1)'; g.fillRect(0, 0, W, H);
     a.forEach(function (p) { tot += p[1]; }); var k = W / (secs || tot || 1); for (var i = a.length - 1; i >= 0 && x > 0; i--) { var w = a[i][1] * k; g.fillStyle = COL[a[i][0]]; g.fillRect(x - w, 0, w + .6, H); x -= w; }
   }
   function key(m) { var tot = 0; Object.keys(NAME).forEach(function (k) { tot += m[k] || 0; }); return !tot ? '' : Object.keys(NAME).filter(function (k) { return m[k] / tot >= .01; }).map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + NAME[k] + ' ' + Math.round(m[k] / tot * 100) + '%</span>'; }).join(''); }
@@ -83,13 +83,19 @@
     if (!live) { mins = []; hiAt = 0; } var n = Date.now(), c = $('his'); if (live && d.on && n - hiAt > 480) { hiAt = n; mins.push([n, d.kw || 0, d.ek || 0]); while (mins.length && n - mins[0][0] > 61000) mins.shift(); }
     var on = tab && page === 'flow' && !part && mins.length > 2; $('hisB').hidden = !on; if (!on) return; var q = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * q), h = Math.round(c.clientHeight * q), g = c.getContext('2d'); if (!w) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.clearRect(0, 0, w, h);
     var top = 12; mins.forEach(function (p) { top = Math.max(top, Math.abs(p[1]), p[2]); }); var m = h * .62, X = function (p) { return w - (n - p[0]) / 60000 * w; }, Y = function (v) { return v > 0 ? m - v / top * (m - 3 * q) : m - v / top * (h - m - 2 * q); };
-    g.beginPath(); g.moveTo(X(mins[0]), m); mins.forEach(function (p) { g.lineTo(X(p), Y(p[2])); }); g.lineTo(X(mins[mins.length - 1]), m); g.fillStyle = 'rgba(255,156,69,.45)'; g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, m, w, Math.max(1, q * .5));
-    g.lineWidth = 2 * q; g.lineJoin = g.lineCap = 'round'; for (var i = 1; i < mins.length; i++) { g.strokeStyle = mins[i][1] < -.4 ? '#38e694' : '#5cadff'; g.beginPath(); g.moveTo(X(mins[i - 1]), Y(mins[i - 1][1])); g.lineTo(X(mins[i]), Y(mins[i][1])); g.stroke(); }
+    g.beginPath(); g.moveTo(X(mins[0]), m); mins.forEach(function (p) { g.lineTo(X(p), Y(p[2])); }); g.lineTo(X(mins[mins.length - 1]), m); g.fillStyle = 'rgba(255,156,69,.45)'; g.fill(); g.fillStyle = lit ? 'rgba(10,30,35,.4)' : 'rgba(255,255,255,.28)'; g.fillRect(0, m, w, Math.max(1, q * .5));
+    g.lineWidth = 2 * q; g.lineJoin = g.lineCap = 'round'; for (var i = 1; i < mins.length; i++) { g.strokeStyle = mins[i][1] < -.4 ? (lit ? '#087a47' : '#38e694') : lit ? '#1660b8' : '#5cadff'; g.beginPath(); g.moveTo(X(mins[i - 1]), Y(mins[i - 1][1])); g.lineTo(X(mins[i]), Y(mins[i][1])); g.stroke(); }
   }
   var gNow = 0;
-  function shift(g) { g = g || ''; if (g === gNow) return; gNow = g; var e = $('gear'); e.hidden = !g; $('ends').classList.toggle('geared', !!g); e.setAttribute('aria-label', 'Gear ' + g); [].forEach.call(e.children, function (i) { i.className = i.textContent === g ? 'on' + (g === 'R' ? ' back' : '') : ''; }); }
+  // the lever moved: the marker slides to the new letter and the gear shows large for a moment
+  var GN = { P: 'Park', R: 'Reverse', N: 'Neutral', D: 'Drive', B: 'Engine braking' }, shT;
+  function shift(g) { g = g || ''; if (g === gNow) return; var old = gNow; gNow = g; var e = $('gear'); if (g) { e.className = 'g' + g; e.style.setProperty('--i', 'PRNDB'.indexOf(g)); }
+    if (g && old && page === 'flow') { var b = $('shift'); b.className = 'g' + g; txt(b.firstChild, g); txt(b.lastChild, GN[g]); void b.offsetWidth; b.classList.add('go2'); clearTimeout(shT); shT = setTimeout(function () { b.className = ''; }, 1700); } e.hidden = !g; $('ends').classList.toggle('geared', !!g); e.setAttribute('aria-label', 'Gear ' + g); [].forEach.call(e.querySelectorAll('i'), function (i) { i.className = i.textContent === g ? 'on' : ''; }); }
+  // the look: dark, light, or by the clock, and the place behind the car
+  var lit = null, LC = { '#9fb4bc': '#52646b', '#38e694': '#087a47', '#2fdcd6': '#08787a', '#5cadff': '#1660b8', '#ff9c45': '#b04e00', '#ffd047': '#806000', '#8fa5ae': '#52646b' };
+  function look() { View.paint(cfg.paint); var h = new Date().getHours(), l = cfg.theme === 'light' || cfg.theme === 'auto' && h >= 6 && h < 18; View.scene(cfg.scene, l ? 1 : 0); body.dataset.scene = cfg.scene; if (l === lit) return; lit = l; tintNow = ''; body.classList.toggle('light', l); doc.querySelector('meta[name=theme-color]').content = l ? '#eef2f3' : '#04080a'; ribAt = 0; }
   function show() {
-    var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live'; $('app').classList.toggle('idle', Link.state === 'off' && !live);  $('app').classList.toggle('wait', Link.state === 'wait'); if (tintNow !== m[3]) doc.documentElement.style.setProperty('--c', tintNow = m[3]);
+    look(); var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live', mc = lit ? LC[m[3]] : m[3]; $('app').classList.toggle('idle', Link.state === 'off' && !live);  $('app').classList.toggle('wait', Link.state === 'wait'); if (tintNow !== mc) doc.documentElement.style.setProperty('--c', tintNow = mc);
     graph(d, live); shift(d.on ? s.gear : null); View.set('rev', s.gear === 'R');
     var end = !$('fin').hidden; View.tint(end ? endTint : m[2]); View.set('on', d.on || end); View.set('b', d.b); View.set('e', d.e ? 1 : 0); View.set('w', d.w); View.set('soc', s.soc || 0); View.set('v', d.on ? d.v : 0); View.set('kw', d.kw || 0); View.set('rpm', s.rpm || 0); View.set('fan', d.on ? s.fan || 0 : 0); View.set('brake', d.on && d.v < lastV - .4 && !d.e); if (d.on) lastV = d.v;
     var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; $('app').classList.toggle('lowt', i >= 0); if (i >= 0) txt($('tyre'), WH[i] + ' tire ' + Pt(tp()[i]) + ' ' + cfg.tire);
@@ -107,7 +113,7 @@
       }
       if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2) { ribAt = Date.now(); ribbon($('rib'), T.rib || [], 600); }
       $('tBat').children[0].textContent = s.soc == null ? '' : Math.round(s.soc) + '%'; $('tBat').children[1].textContent = '';
-      $('tEng').children[0].textContent = d.e && !port ? '≈ ' + n0(d.ek) + ' kW' : ''; $('tEng').children[1].textContent = d.e && !port ? n0(s.rpm) + ' rpm' : ''; var eb = doc.querySelector('#parts [data-k=engine]'); if (eb) put(eb, 'Engine' + (port && d.e ? sm('≈ ' + n0(d.ek) + ' kW') : ''));      // upright, the engine's power is shown on its own button
+      $('tEng').style.opacity = d.e && !port ? 1 : 0; $('tEng').children[0].textContent = d.e && !port ? '≈ ' + n0(d.ek) + ' kW' : ''; $('tEng').children[1].textContent = d.e && !port ? n0(s.rpm) + ' rpm' : ''; var eb = doc.querySelector('#parts [data-k=engine]'); if (eb) put(eb, 'Engine' + (port && d.e ? sm('≈ ' + n0(d.ek) + ' kW') : ''));      // upright, the engine's power is shown on its own button
       [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { var q = tp(), h = tt4(); put(e, q ? Pt(q[i]) + sm(cfg.tire) + (h && !port ? sm(' ' + n0(C(h[i])) + '°') : '') : ''); e.classList.toggle('low', !!low[i]); });
     }
     if (page === 'battery') battery(s, d); if (page === 'trip') trip(d);
@@ -154,8 +160,8 @@
     put($('tOld'), cfg.trips.length ? cfg.trips.map(function (t) { var d = new Date(t.at); return '<div class="old"><div><b>' + d.getDate() + ' ' + MON[d.getMonth()] + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</b><span>' + hm(t.t) + '</span></div><div><b>' + D(t.km).toFixed(1) + ' ' + U() + '</b><span>' + eco(kmpl(t)) + ' ' + ec + '</span></div></div>'; }).join('') : '<p class="mut">Your drives are listed here after the car turns off. Demo drives are not kept.</p>');
     var cv = $('graph'), q = Math.min(devicePixelRatio || 1, 2), W = cv.width = Math.round(cv.clientWidth * q), H = cv.height = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), f = REM * q; if (!W) return;
     var mx = 10; hist.forEach(function (h) { mx = Math.max(mx, Math.abs(h[1])); }); mx = Math.ceil(mx / 10) * 10; var L = f * 2.4, mid = (H - f * 1.6) / 2, y = function (v) { return mid - v / mx * (mid - f * .7); }, now = Date.now(), x = function (t) { return W - (now - t) / 300000 * (W - L); };
-    g.font = '500 ' + f + 'px Saira,sans-serif'; g.textBaseline = 'middle'; [mx, 0, -mx].forEach(function (v) { g.fillStyle = '#a6b5ba'; g.textAlign = 'left'; g.fillText(v > 0 ? v + '' : v ? '\u2212' + mx : '0', 0, y(v)); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(L, y(v), W, 1); });
-    g.fillStyle = '#a6b5ba'; g.fillText('Battery kW. Up: used. Down: charged', L, H - f * .55); g.textAlign = 'right'; g.fillText('now', W, H - f * .55);
+    g.font = '500 ' + f + 'px Saira,sans-serif'; g.textBaseline = 'middle'; [mx, 0, -mx].forEach(function (v) { g.fillStyle = lit ? '#46565c' : '#a6b5ba'; g.textAlign = 'left'; g.fillText(v > 0 ? v + '' : v ? '\u2212' + mx : '0', 0, y(v)); g.fillStyle = lit ? 'rgba(10,30,35,.18)' : 'rgba(255,255,255,.14)'; g.fillRect(L, y(v), W, 1); });
+    g.fillStyle = lit ? '#46565c' : '#a6b5ba'; g.fillText('Battery kW. Up: used. Down: charged', L, H - f * .55); g.textAlign = 'right'; g.fillText('now', W, H - f * .55);
     if (hist.length > 1) [[1, '#5cadff'], [-1, '#38e694']].forEach(function (k) { g.beginPath(); g.moveTo(x(hist[0][0]), y(0)); hist.forEach(function (h) { g.lineTo(x(h[0]), y(k[0] > 0 ? Math.max(0, h[1]) : Math.min(0, h[1]))); }); g.lineTo(x(hist[hist.length - 1][0]), y(0)); g.fillStyle = k[1]; g.fill(); });
   }
   $('tNew').onclick = function () { var t0 = T; endTrip(); show(); finish(t0); };
@@ -167,7 +173,10 @@
     });
     var q = el('div', 'op'), b1 = el('button', 'alt', cfg.mine ? 'My numbers, ' + day(cfg.mine.at) : 'From the car'); b1.type = 'button'; b1.id = 'tpGo'; b1.onclick = tpOpen; q.appendChild(el('span', '', 'Tire readings')); q.appendChild(b1); h.insertBefore(q, h.children[2]);
     var l = el('div', 'op'), g = el('div', 'sg'); l.appendChild(el('span', '', 'Graphics')); g.className = 'sg five'; [['auto', 'Auto']].concat(TOPL > 2 ? [['best', 'Best']] : []).concat([['full', 'Full'], ['light', 'Light'], ['fast', 'Fastest']]).forEach(function (v) { var b = el('button', cfg.draw === v[0] ? 'on' : '', v[1]); b.type = 'button'; b.onclick = function () { cfg.draw = v[0]; if (v[0] === 'auto') { cfg.lv = null; cfg.top = null; } save(); startLevel(); size(); setup(); }; g.appendChild(b); }); l.appendChild(g); h.insertBefore(l, h.firstChild);
-    var n = el('p', 'mut'); n.id = 'spNow'; n.textContent = 'Now drawing: ' + ['fastest', 'light', 'full', 'best'][lv] + (fps ? ', about ' + fps + ' pictures a second' : '') + '. Pick Fastest if the screen feels slow.'; h.insertBefore(n, h.children[1]); linkShow();
+    var sc = el('div', 'op'), sw = el('div'); sw.id = 'places'; [['city', 'City'], ['coast', 'Coast'], ['mountain', 'Mountain'], ['field', 'Fields'], ['studio', 'Studio']].forEach(function (v) { var b = el('button', cfg.scene === v[0] ? 'on' : ''); b.type = 'button'; b.dataset.s = v[0]; b.appendChild(el('u')); b.appendChild(el('span', '', v[1])); b.onclick = function () { cfg.scene = v[0]; save(); setup(); show(); }; sw.appendChild(b); }); sc.appendChild(el('span', '', 'Background')); sc.appendChild(sw); h.insertBefore(sc, h.firstChild);
+    if (cfg.theme !== 'dark') { var pr = el('div', 'op'), pw = el('div'); pw.id = 'paints'; [['white', 'White'], ['silver', 'Silver'], ['red', 'Red'], ['blue', 'Blue'], ['black', 'Black']].forEach(function (v) { var b = el('button', cfg.paint === v[0] ? 'on' : ''); b.type = 'button'; b.dataset.c = v[0]; b.setAttribute('aria-label', v[1]); b.appendChild(el('u')); b.onclick = function () { cfg.paint = v[0]; save(); setup(); show(); }; pw.appendChild(b); }); pr.appendChild(el('span', '', 'Car color')); pr.appendChild(pw); h.insertBefore(pr, h.firstChild); }
+    var th = el('div', 'op'), tg = el('div', 'sg'); th.appendChild(el('span', '', 'Theme')); [['dark', 'Dark'], ['light', 'Light'], ['auto', 'By time']].forEach(function (v) { var b = el('button', cfg.theme === v[0] ? 'on' : '', v[1]); b.type = 'button'; b.onclick = function () { cfg.theme = v[0]; save(); setup(); show(); }; tg.appendChild(b); }); th.appendChild(tg); h.insertBefore(th, h.firstChild);
+    var n = el('p', 'mut'); n.id = 'spNow'; n.textContent = 'Now drawing: ' + ['fastest', 'light', 'full', 'best'][lv] + (fps ? ', about ' + fps + ' pictures a second' : '') + '. The full background needs Best. Pick Fastest if the screen feels slow.'; h.insertBefore(n, h.children[cfg.theme !== 'dark' ? 4 : 3]); linkShow();
   }
   /* ---------- typing in the tire pressures ---------- */
   var tpv = [];
@@ -266,7 +275,7 @@
         var q = View.at([0, .78, 1.53]); tagAt($('tBat'), q[0], q[1] - REM * .3); q = View.at([0, .62, -2.26]); var mid = View.at([0, .62, 0])[0]; tagAt($('tEng'), port ? Math.min(innerWidth - REM * 3.8, q[0]) : q[0] + (q[0] < mid ? -1 : 1) * REM * 4.2, port ? View.at([0, 0, -2.2])[1] + REM * 3.9 : q[1]);
         [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { var h = View.HUB[i], p = View.at([h[0], .326, h[1]]), g = View.at([h[0], 0, h[1]]);
           if (View.near(i)) { var tx = p[0], ty0 = g[1] + REM * 1.5; if (port) { var db = $('dial').getBoundingClientRect(); if (Math.abs(tx - innerWidth / 2) < REM * 8.5) ty0 = Math.min(ty0, db.top - REM * .5); } var pb = port ? null : $('parts').getBoundingClientRect(); if (pb && ty0 > pb.top - REM * 1.2 && ty0 < pb.bottom + REM) tx = Math.max(tx, pb.right + REM * 4.6); tagAt(e, tx, ty0); e.style.setProperty('--s', '0px'); }
-          else { var ty = View.at([h[0] * .8, h[1] < 0 ? 1.12 : 1.5, h[1]])[1] - REM * (port ? .2 : 1.5); if (port && part === 'tires') ty = Math.max(ty, $('dir').getBoundingClientRect().bottom + REM * .9); tagAt(e, p[0], ty); e.style.setProperty('--s', Math.max(0, p[1] - ty - REM).toFixed(0) + 'px'); } });
+          else { var ty = View.at([h[0] * .8, h[1] < 0 ? 1.12 : 1.5, h[1]])[1] - REM * (port ? .2 : 1.5); if (port && part === 'tires') ty = Math.max(ty, $('dir').getBoundingClientRect().bottom + REM * .9); tagAt(e, small && !port && !part ? Math.min(p[0], innerWidth - REM * 15) : p[0], ty); e.style.setProperty('--s', Math.max(0, p[1] - ty - REM).toFixed(0) + 'px'); } });
       }
     }
     if (mv) requestAnimationFrame(frame); else busy = false;
