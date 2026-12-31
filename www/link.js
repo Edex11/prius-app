@@ -1,4 +1,4 @@
-/* Talks to the car. Read only: every request is a "show me" request (modes 01 and 21) or an adapter setting. Nothing here can change the car. */
+/* Talks to the car. Read only: every request is a "show me" request (modes 01 and 21) or an adapter setting; the gear is only listened for. Nothing here can change the car. */
 var Link = (function () {
   'use strict';
   var TANK = 45, L = { s: {}, state: 'off', name: '', msg: '', log: [], on: function () {}, demo: false };
@@ -9,7 +9,7 @@ var Link = (function () {
   /* ---------- the adapter: one question at a time, the answer ends with ">" ---------- */
   function Elm(io) {
     var me = this; me.io = io; me.head = null; me.buf = ''; me.wait = null; me.q = Promise.resolve();
-    io.onData = function (t) { me.buf += t; if (me.wait && me.buf.indexOf('>') >= 0) { var w = me.wait, r = me.buf; me.wait = null; me.buf = ''; clearTimeout(w.tm); w.ok(r); } };
+    io.onData = function (t) { me.buf += t; if (me.ear) me.ear(); if (me.wait && me.buf.indexOf('>') >= 0) { var w = me.wait, r = me.buf; me.wait = null; me.buf = ''; clearTimeout(w.tm); w.ok(r); } };
   }
   Elm.prototype.ask = function (cmd, ms) {
     var me = this, p = me.q.then(function () {
@@ -20,6 +20,22 @@ var Link = (function () {
       });
     }); me.q = p.catch(function () {}); return p;
   };
+  // listen without asking: the car says some things by itself. Any key ends the listening, so a space is sent as soon as one good message is in
+  Elm.prototype.hear = function (pick, ms) {
+    var me = this, p = me.q.then(function () {
+      return new Promise(function (ok) {
+        var v = null, over = false, t1; me.buf = ''; function end() { clearTimeout(t1); clearTimeout(w.tm); if (me.wait === w) me.wait = null; me.ear = null; note('listen', me.buf.slice(0, 60) || 'nothing'); ok(v); }
+        function quit() { if (over) return; over = true; clearTimeout(t1); me.io.write(' ').catch(function () {}); w.tm = setTimeout(function () { me.io.write('ATI\r').catch(function () {}); w.tm = setTimeout(end, 1000); }, 900); }
+        var w = { ok: function (r) { if (!me.buf) me.buf = r; end(); } }; me.wait = w; me.ear = function () { if (v == null && (v = pick(me.buf)) != null) quit(); }; t1 = setTimeout(quit, ms); me.io.write('ATMA\r').catch(end);
+      });
+    }); me.q = p.catch(function () {}); return p;
+  };
+  // the shift lever, from the message 127 that this Prius sends all the time: 8 bytes, the last is a check sum, so a wrong message can never show a gear
+  function lever(t) {
+    var m = String(t).toUpperCase().split(/[\r\n]+/).slice(0, -1); for (var i = 0; i < m.length; i++) { var l = m[i].replace(/[\s>]+/g, ''); if (!/^[0-9A-F]{16}$/.test(l)) continue; var b = l.match(/../g).map(function (x) { return parseInt(x, 16); }), n = 8 + 0x01 + 0x27; for (var j = 0; j < 7; j++) n += b[j]; if ((n & 255) === b[7] && b[5] >> 4 < 5) return b[5] >> 4; }
+    return null;
+  }
+  L.lever = lever;
   // bytes after the echo of the request, or null
   function bytes(raw, cmd) {
     var up = String(raw || '').toUpperCase(), hex = '', i, j; if (!up || /NO DATA|ERROR|UNABLE|STOPPED|BUS INIT|BUFFER|\?/.test(up)) return null;
@@ -68,11 +84,18 @@ var Link = (function () {
     }
     tp.miss = ok ? 0 : (tp.miss || 0) + 1; if (tp.miss > 1) { L.s.tires = null; tp.ext = null; } tp.next = Date.now() + (ok ? 15000 : tp.miss > 1 ? 300000 : 8000);
   }
+  var gs = { at: 0, miss: 0 };
+  async function gear() {
+    var n = Date.now(), E = elm; if (gs.off || n - gs.at < (gs.miss > 6 ? 300000 : gs.miss > 2 ? 30000 : (L.s.speed || 0) < 3 ? 900 : 3500)) return; var v = null;
+    if (!/OK/.test(await E.ask('ATCRA127'))) { gs.off = true; note('gear', 'this adapter cannot listen'); } else { if (/OK/.test(await E.ask('ATCAF0'))) v = await E.hear(lever, 400); for (var i = 0; i < 3 && !/OK/.test(await E.ask('ATCAF1')); i++); }
+    for (i = 0; i < 3 && !/OK/.test(await E.ask('ATAR')); i++); gs.at = Date.now(); if (v == null) { if (++gs.miss > 1) L.s.gear = null; } else { gs.miss = 0; L.s.gear = 'PRNDB'.charAt(v); }
+  }
   async function loop(id) {
     while (run === id) {
       for (var i = 0; i < READ.length && run === id; i++) if (round % READ[i][3] === READ[i][4]) { await one(READ[i]); if (i === 3) L.on('data'); }
       if (run !== id) return;
       if (round % 8 === 6) { var m = String(await elm.ask('ATRV')).match(/(\d+(\.\d+)?)\s*V/i); if (m) L.s.v12 = +m[1]; }
+      if (round > 1 && run === id) await gear();
       if (round > 6 && round % 5 === 4 && run === id) await tires();
       L.on('data'); round++;
       var quiet = Date.now() - lastGood; if (quiet > 30000) { stop('The car stopped answering, so the trip was saved.'); return; }
@@ -83,11 +106,11 @@ var Link = (function () {
   var sess = 0, STALE = 'replaced by a newer attempt', SILENT = 'silent';
   function check(my) { if (my !== sess) throw new Error(STALE); }
   async function begin(newIo, demo) {
-    var my = ++sess; run++; io = newIo; var E = elm = new Elm(io); L.demo = !!demo; L.name = io.name; L.s = {}; fails = {}; round = 0; tp = { next: Date.now() + 3000 };
+    var my = ++sess; run++; io = newIo; var E = elm = new Elm(io); L.demo = !!demo; L.name = io.name; L.s = {}; fails = {}; round = 0; tp = { next: Date.now() + 3000 }; gs = { at: 0, miss: 0 };
     state('wait', 'Waking the adapter'); var hi = await E.ask('ATZ', 4000); check(my); if (!demo) { await sleep(600); check(my); }
     for (var k = 0; k < 2 && !hi; k++) { hi = await E.ask('ATI', 2500); check(my); }           // some adapters miss the first word
     if (!hi) { drop(); throw new Error(SILENT); }
-    var c = ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP6']; for (var i = 0; i < c.length; i++) { await E.ask(c[i]); check(my); }
+    var c = ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP6', 'ATCAF1', 'ATAR']; for (var i = 0; i < c.length; i++) { await E.ask(c[i]); check(my); }
     state('wait', 'Looking for the car'); await head('7E0'); check(my); var ok = null; for (i = 0; i < 2 && !ok; i++) { ok = bytes(await E.ask('0100', 6000), '0100'); check(my); }
     if (!ok) { drop(); throw new Error('The adapter works but the car is not answering. Turn the car to READY, then tap Connect.'); }
     lastGood = Date.now(); var id = ++run; state('live'); L.on('start'); loop(id).catch(function (e) { note('stopped', e && e.message || e); if (run === id) stop('The connection stopped. Tap Connect to try again.'); });
@@ -163,7 +186,8 @@ var Link = (function () {
       if (q === '7502105') return '6105' + [0, 176, 0, 174, 0, 171, 0, 173].map(function (x) { return hx(x); }).join(''); if (q === '7502106') return '6106' + [0, 74, 0, 74, 0, 72, 0, 72].map(function (x) { return hx(x); }).join('');
       return 'NO DATA';
     }
-    var t = { name: 'Demo drive', write: async function (s) { var r = ans(s.trim()); setTimeout(function () { if (t.onData) t.onData(r + '\r\r>'); }, 14); }, close: function () {} }; return t;
+    var mon = 0; function lev() { step(); var g = m.v < .5 && m.t < 4 || !plan[pi][0] && m.v < .5 && pl > 1.5 ? 0 : m.v > 30 && m.v > plan[pi][0] + 14 ? 4 : 3, b = [0, 16, 0, 0, 0, g * 16, Math.floor(m.t * 20) & 255], n = 48; b.forEach(function (x) { n += x; }); return b.concat(n & 255).map(function (x) { return hx(x); }).join(''); }
+    var t = { name: 'Demo drive', write: async function (s) { if (mon) { clearInterval(mon); mon = 0; setTimeout(function () { if (t.onData) t.onData('STOPPED\r\r>'); }, 14); return; } if (s.trim() === 'ATMA') { mon = setInterval(function () { if (t.onData) t.onData(lev() + '\r'); }, 25); return; } var r = ans(s.trim()); setTimeout(function () { if (t.onData) t.onData(r + '\r\r>'); }, 14); }, close: function () { clearInterval(mon); } }; return t;
   }
 
   L.can = function () { return !!PF || !!(navigator.bluetooth && navigator.bluetooth.requestDevice); };

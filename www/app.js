@@ -86,17 +86,21 @@
     g.beginPath(); g.moveTo(X(mins[0]), m); mins.forEach(function (p) { g.lineTo(X(p), Y(p[2])); }); g.lineTo(X(mins[mins.length - 1]), m); g.fillStyle = 'rgba(255,156,69,.45)'; g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, m, w, Math.max(1, q * .5));
     g.lineWidth = 2 * q; g.lineJoin = g.lineCap = 'round'; for (var i = 1; i < mins.length; i++) { g.strokeStyle = mins[i][1] < -.4 ? '#38e694' : '#5cadff'; g.beginPath(); g.moveTo(X(mins[i - 1]), Y(mins[i - 1][1])); g.lineTo(X(mins[i]), Y(mins[i][1])); g.stroke(); }
   }
+  var gNow = 0;
+  function shift(g) { g = g || ''; if (g === gNow) return; gNow = g; var e = $('gear'); e.hidden = !g; $('ends').classList.toggle('geared', !!g); e.setAttribute('aria-label', 'Gear ' + g); [].forEach.call(e.children, function (i) { i.className = i.textContent === g ? 'on' + (g === 'R' ? ' back' : '') : ''; }); }
   function show() {
-    var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live'; $('app').classList.toggle('idle', Link.state === 'off' && !live); if (tintNow !== m[3]) doc.documentElement.style.setProperty('--c', tintNow = m[3]);
-    graph(d, live);
+    var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live'; $('app').classList.toggle('idle', Link.state === 'off' && !live);  $('app').classList.toggle('wait', Link.state === 'wait'); if (tintNow !== m[3]) doc.documentElement.style.setProperty('--c', tintNow = m[3]);
+    graph(d, live); shift(d.on ? s.gear : null); View.set('rev', s.gear === 'R');
     var end = !$('fin').hidden; View.tint(end ? endTint : m[2]); View.set('on', d.on || end); View.set('b', d.b); View.set('e', d.e ? 1 : 0); View.set('w', d.w); View.set('soc', s.soc || 0); View.set('v', d.on ? d.v : 0); View.set('kw', d.kw || 0); View.set('rpm', s.rpm || 0); View.set('fan', d.on ? s.fan || 0 : 0); View.set('brake', d.on && d.v < lastV - .4 && !d.e); if (d.on) lastV = d.v;
-    var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; if (i >= 0) txt($('tyre'), WH[i] + ' tire ' + Pt(tp()[i]) + ' ' + cfg.tire);
+    var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; $('app').classList.toggle('lowt', i >= 0); if (i >= 0) txt($('tyre'), WH[i] + ' tire ' + Pt(tp()[i]) + ' ' + cfg.tire);
     if (page === 'flow') {
       txt($('spd').firstChild, d.on ? n0(D(d.v)) : '–'); txt($('spd').lastChild, mi() ? 'mph' : 'km/h'); txt($('mode').firstChild, m[0] || (live ? 'Reading the car' : Link.state === 'wait' ? 'Connecting' : '')); var ln = line(), warm = d.mode === 'ev' && ln && d.kw > ln * .82; txt($('mode').lastChild, warm ? 'Ease off to keep the engine off' : m[1]); $('lim').style.opacity = ln ? 1 : 0; if (ln) $('lim').style.transform = 'rotate(' + (Math.sqrt(Math.min(1, ln / 40)) * 135).toFixed(1) + 'deg)';
       txt($('kw').lastChild, 'kW'); txt($('kw').firstChild, d.kw == null ? '–' : Math.abs(d.kw).toFixed(1)); txt($('dir'), d.kw == null ? 'Battery power' : d.b > 0 ? 'out of the battery' : d.b < 0 ? 'into the battery' : 'battery resting');
       if (part) detail(s, d); else {
       var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212'), tot = d.ek + Math.max(0, d.kw || 0), es = tot > .3 ? Math.round(d.ek / tot * 100) : null;
-      put($('strip'), r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : '') +
+      if (small) put($('strip'), r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A')) + '<div class="r"><span>' + (es == null ? (d.b < 0 && d.mv ? 'Slowing down' : 'Power: resting') : es > 98 ? 'All engine' : es < 2 ? 'All battery' : 'Engine ' + es + '%') + '</span><div class="mix"><i style="width:' + (es || 0) + '%"></i><i style="width:' + (es == null ? 0 : 100 - es) + '%"></i></div></div>' +
+        r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L') + (s.fuel == null ? '' : sm(n0(s.fuel / TANK * 100) + '%'))) + r(s.coolant > 104 ? '<span class="bad">Too hot</span>' : 'Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp)) + r('Trip, ' + D(T.km).toFixed(1) + ' ' + U(), eco(kmpl(T)) + sm(mi() ? 'mpg' : 'km/L')) + r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh')));
+      else put($('strip'), r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : '') +
         '<div class="r"><span>Power from</span><div class="mix"><i style="width:' + (es || 0) + '%"></i><i style="width:' + (es == null ? 0 : 100 - es) + '%"></i></div><em>' + (es == null ? (d.b < 0 && d.mv ? 'Slowing down' : 'Resting') : es > 98 ? 'All engine' : es < 2 ? 'All battery' : 'Engine ' + es + '%') + '</em></div>' +
         r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), s.fuel == null ? '' : n0(s.fuel / TANK * 100) + '% full') + r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? '' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal') +
         r('This trip', D(T.km).toFixed(1) + sm(U()), hm(T.t) + ', ' + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')) + r('Battery energy', '<span class="up">' + n0(T.out) + '</span>' + sm('Wh used'), '<span class="dn">' + n0(T.back) + ' Wh</span> from braking'));
@@ -131,7 +135,7 @@
     var bigm = Object.keys(NAME).sort(function (x, y) { return ((t.m || {})[y] || 0) - ((t.m || {})[x] || 0); })[0]; Object.keys(LET).forEach(function (k) { if (LET[k] === bigm) endTint = MODE[k][2]; });
     zoom(''); page !== 'flow' && go('flow'); $('fin').hidden = false; $('app').classList.add('ending'); show(); ribbon($('fR'), t.rib || []); View.reveal(); kick();
   }
-  function unfin() { $('fin').hidden = true; $('app').classList.remove('ending'); show(); kick(); } $('fX').onclick = unfin;
+  function unfin() { $('fin').hidden = true; $('app').classList.remove('ending'); if (small) size(); show(); kick(); } $('fX').onclick = unfin;
   function li(l, b, u, hot) { return '<div class="li' + (hot ? ' hot' : '') + '"><span>' + l + '</span><b>' + b + (u ? sm(u) : '') + '</b></div>'; }
   var bars = []; for (var i0 = 0; i0 < 14; i0++) { var b0 = el('div', 'bar'); b0.innerHTML = '<u><i></i></u><b>–</b><span>' + (i0 + 1) + '</span>'; $('bars').appendChild(b0); bars.push(b0); }
   function battery(s, d) {
@@ -223,23 +227,25 @@
   doc.addEventListener('visibilitychange', function () { if (!doc.hidden) { if (Link.state === 'live') awake(true); lastT = lastT ? Date.now() : 0; kick(); } });
 
   /* ---------- size ---------- */
-  var port = false, REM = 16, cap = 2, seen = -1, lv = 2, GAP = [85, 44, 28, 0], fps = 0, TOPL = window.PF && !PF.ios ? 2 : 3;
+  var port = false, small = false, REM = 16, cap = 2, seen = -1, lv = 2, GAP = [85, 44, 28, 0], fps = 0, TOPL = window.PF && !PF.ios ? 2 : 3;
   // drawing levels: 3 best, 2 full, 1 light, 0 lightest. Auto starts a car screen on light, then goes by how fast it really draws
   function level(n, keep) { lv = n; cap = n > 1 ? (window.PF && !PF.ios ? 1.25 : 2) : 1; View.level(n); $('app').classList.toggle('calm', n < 2); if (keep && cfg.draw === 'auto') { cfg.lv = n; save(); } }
   var trim = 0;                                                             // a tired tablet first gets fewer dots, then the next lower level
-  function startLevel() { trim = 0; if (!cfg.g26) { cfg.g26 = 1; if (TOPL > 2) cfg.lv = cfg.top = null; } level(cfg.draw === 'best' ? TOPL : cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF ? PF.ios ? 3 : 1 : 2); }
+  function startLevel() { trim = 0; if (!cfg.g31) { cfg.g31 = 1; if (TOPL > 2) cfg.lv = cfg.top = null; } level(cfg.draw === 'best' ? TOPL : cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF ? PF.ios ? 3 : 1 : 2); }
   var wn = 0, wt = 0, lastRaw = 0, good = 0, bad = 0;
   function watch(now) {                                                   // the time between screen refreshes tells how hard the unit is working
     var g = now - lastRaw; lastRaw = now; if (g > 700 || g <= 0) return; wn++; wt += g; if (wn < 30) return; var a = wt / wn; wn = wt = 0; fps = Math.round(1000 / Math.max(a, GAP[lv]));
-    if (lv > 2 && a > 24 && !trim) { trim = 1; cap = 1.4; size(); return; }
-    if (cfg.draw !== 'auto') return; if (a > (lv > 2 ? 24 : 36) && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < TOPL && lv < (cfg.top == null ? TOPL : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
+    var slow = GAP[3] ? 40 : 24; if (lv > 2 && a > slow && !trim) { trim = 1; cap = 1.4; size(); return; }
+    if (cfg.draw !== 'auto') return; if (a > (lv > 2 ? slow : 36) && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < TOPL && lv < (cfg.top == null ? TOPL : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
   }
   function size() {
     if (!$('tpS').hidden && doc.activeElement && doc.activeElement.tagName === 'INPUT') return;      // the keyboard is open: keep the layout
-    var w = innerWidth, h = innerHeight; port = h > w; body.classList.toggle('night', lv > 2); REM = port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var hd = doc.querySelector('header'), nv = $('nav'); if (port && nv.parentNode === hd) $('app').appendChild(nv); else if (!port && nv.parentNode !== hd) hd.insertBefore(nv, hd.firstChild); tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
+    var w = innerWidth, h = innerHeight; port = h > w; body.classList.toggle('night', lv > 2); small = Math.min(w, h) < 400 && Math.max(w, h) < 740; $('app').classList.toggle('sm', small);
+    GAP[3] = small ? 28 : 0;                                              // a phone from before 2018: a steady 30 pictures a second keeps it cool
+    REM = small ? port ? Math.min(w / 25, h / 44.4) : Math.min(h / 28.6, w / 50.5) : port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var hd = doc.querySelector('header'), nv = $('nav'); if (port && nv.parentNode === hd) $('app').appendChild(nv); else if (!port && nv.parentNode !== hd) hd.insertBefore(nv, hd.firstChild); tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
     var idle = $('app').classList.contains('idle'), a = w / h;
-    if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? .4 : 13 * REM / h)) * 2 });
-    else View.size({ hole: idle ? null : [(1.2 + 7.5) * REM / w, (3.6 + 2.6 + 7.6) * REM / h, 7.6 * REM / w], max: cap, fit: Math.min(3.1, (tab ? 2.02 : 1.62) * a), x: idle ? (tab ? .14 : .24) : tab ? .12 : .1, y: tab ? (idle ? -.2 : -.1) : idle ? -.02 : .05 });
+    if (port) View.size({ port: 1, max: cap, fit: Math.min(3, 2.62 * a * 1.04), x: 0, y: (.5 - (idle ? small && !$('fin').hidden ? .24 : .4 : (small ? 11.2 : 13) * REM / h)) * 2 });
+    else View.size({ hole: idle ? null : small ? [(1.2 + 6.5) * REM / w, (3.6 + .6 + 6.6) * REM / h, 6.6 * REM / w] : [(1.2 + 7.5) * REM / w, (3.6 + 2.6 + 7.6) * REM / h, 7.6 * REM / w], max: cap, fit: Math.min(3.1, (tab ? 2.02 : 1.62) * a), x: idle ? (tab ? .14 : .24) : tab ? .12 : .1, y: tab ? (idle ? -.2 : -.1) : idle ? -.02 : .05 });
     show(); kick();
   }
   var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(size, 100); });

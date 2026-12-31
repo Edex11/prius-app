@@ -113,3 +113,25 @@ header{position:absolute;z-index:3;left:0;right:0;top:0;height:calc(3.6rem + var
 .night[data-page=flow] header{background:none!important}
 #hisB{margin:.5rem 0 0 auto;width:7.4rem}#his{display:block;width:100%;height:2.7rem}#hisB span{display:block;font-size:.9rem;color:var(--mut);margin-top:.1rem;white-space:nowrap}#hisB i{display:inline-block;width:.6rem;height:.6rem;border-radius:.2rem;margin:0 .25rem 0 .3rem}.ha{background:var(--amber)}.hb{background:var(--blue)}
 .port #nav{z-index:3;background:rgba(4,8,10,.985)!important}.ending #nav{visibility:hidden}
+
+/* the gear, between the words under the dial: the letters stand in the order of the car's own display */
+#ends{align-items:center;min-height:2.1rem}#gear{display:flex;align-items:center}#gear i{font-style:normal;font-weight:600;font-size:1.1rem;line-height:1;color:rgba(255,255,255,.38);width:1.35rem;text-align:center}#gear i.on{width:2rem;height:2.1rem;line-height:2.1rem;font-size:1.5rem;border-radius:.6rem;color:#071014;background:var(--ink);text-shadow:none}#gear i.back{background:var(--amber)}
+.port .geared{justify-content:center!important;padding:0!important}.port .geared span{display:none}.port .geared #gear i{width:1.75rem;font-size:1.25rem}.port .geared #gear i.on{width:2.5rem;height:2.4rem;line-height:2.4rem;font-size:1.8rem}
+
+/* small phones (iPhone 7, 8, SE): fewer lines, larger words */
+.sm .r{padding:0 .8rem}.sm .mix{margin-top:.8rem}
+.sm.port header{height:calc(3.6rem + var(--st))}.sm.port #nav{height:calc(3.5rem + var(--sb))}.sm.port .page{bottom:calc(3.5rem + var(--sb))}
+[data-page=flow] .sm.port #link.live{width:3rem;height:3rem;padding:0;border-radius:50%;justify-content:center}[data-page=flow] .sm.port #link.live i{margin:0;width:.85rem;height:.85rem}[data-page=flow] .sm.port #link.live span{display:none}[data-page=flow] .sm.port header{padding-right:.5rem}
+.sm.port #now{top:-3.2rem}.sm.port #kw,.sm.port #dir{right:2.7rem}.sm.port #kw b{font-size:3.3rem}.sm.port #dir{top:3.3rem;right:2.7rem}.sm.port #mode b{font-size:1.75rem}.sm.wait #kw,.sm.wait #dir{display:none}
+[data-page=flow] .sm.port #tyre{position:absolute;left:1rem;top:calc(5.4rem + var(--st));margin:0;height:2.9rem}
+.sm.port #strip{height:9.9rem;bottom:.4rem}.sm.port #strip .r{padding-top:.1rem}.sm.port #strip .r:nth-child(even){padding-left:1.1rem}.sm #strip em{display:none}.sm.port #rib{bottom:10.9rem}.sm.port #dial{bottom:11.7rem}.sm.port #parts{bottom:14rem}
+.sm.port::after{background:linear-gradient(0deg,rgba(4,8,10,.9) 14.4rem,transparent 19rem)!important}.sm.port.zoom::after{background:linear-gradient(0deg,rgba(4,8,10,.92) 14.4rem,transparent 20rem),linear-gradient(180deg,rgba(4,8,10,.9) 3.4rem,transparent 7rem)!important}
+.sm:not(.port) #dial{width:13rem;top:.4rem}.sm:not(.port) #spd{top:3.4rem}.sm:not(.port) #spd b{font-size:5.2rem}.sm:not(.port) #ends{padding:0;font-size:.95rem}.sm:not(.port) #gear i{width:1.25rem}.sm:not(.port) #gear i.on{width:2rem}
+.sm:not(.port) #parts{top:15.1rem}.sm:not(.port) #parts button,.sm:not(.port) .sg button,.sm:not(.port) #tpGo,.sm:not(.port) .tpb{height:3.4rem;border-radius:1.7rem}.sm:not(.port) .sg{border-radius:1.7rem}.sm:not(.port) #link{height:3.3rem;border-radius:1.65rem}
+.sm:not(.port) #strip{height:4.1rem;bottom:.3rem;grid-template-columns:1.3fr 1fr 1.05fr .75fr 1fr .95fr;padding-top:.3rem}.sm:not(.port) #rib{bottom:4.75rem}.sm:not(.port) #now{top:.2rem}.sm:not(.port) #kw{margin-top:.5rem}.sm:not(.port) #kw b{font-size:4rem}.sm:not(.port) .tag small small{display:none}
+.sm:not(.port) .bar b{display:none}.sm:not(.port) .li{padding:.3rem 0;font-size:1.05rem}.sm:not(.port) .li b{font-size:1.35rem}.sm:not(.port)#app .page{padding-top:.2rem}.sm:not(.port) #tNow{grid-gap:.4rem .8rem;margin:.5rem 0 .6rem}.sm:not(.port) #tNow b{font-size:1.8rem}
+.sm.port #strip{padding-top:.2rem}.sm.port #strip .r:nth-child(odd){padding-left:0}.sm.port #strip .r>span{line-height:1.25}.sm.port #strip .r>b{font-size:1.6rem;line-height:1.12}
+.sm:not(.port) .r{padding:0 .65rem}.sm:not(.port) .r:first-child{padding-left:0}.sm.port .five button{padding:0 .78rem!important}.sm .rowb{flex-wrap:wrap}.sm #setup .rowb button{margin:0 .6rem .6rem 0}
+.sm:not(.port) .geared{justify-content:center}.sm:not(.port) .geared span{display:none}.sm:not(.port) .geared #gear i{width:1.75rem;font-size:1.2rem}.sm:not(.port) .geared #gear i.on{width:2.5rem;height:2.2rem;line-height:2.2rem;font-size:1.7rem}
+.geared{justify-content:center!important}.geared span{display:none}.geared #gear i{width:1.75rem;font-size:1.25rem}.geared #gear i.on{width:2.5rem;height:2.2rem;line-height:2.2rem;font-size:1.7rem}
+[data-page=flow] .sm.port #tyre{top:calc(.35rem + var(--st));padding:0 .9rem}.sm.port.lowt #mode,.sm.port.wait #mode{visibility:hidden}.sm.port.wait #tyre{display:none}
