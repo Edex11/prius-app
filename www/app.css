@@ -133,7 +133,7 @@ header{position:absolute;z-index:3;left:0;right:0;top:0;height:calc(3.6rem + var
 .sm.port::after{background:linear-gradient(0deg,rgba(var(--b0),.9) 16.8rem,transparent 21rem)!important}.sm.port.zoom::after{background:linear-gradient(0deg,rgba(var(--b0),.92) 16.8rem,transparent 22rem),linear-gradient(180deg,rgba(var(--b0),.9) 3.4rem,transparent 7rem)!important}
 .sm:not(.port) #dial{width:13rem;top:.4rem}.sm:not(.port) #spd{top:3.4rem}.sm:not(.port) #spd b{font-size:5.2rem}.sm:not(.port) #ends{padding:0;font-size:.95rem}
 .sm:not(.port) #parts{top:15.1rem}.sm:not(.port) #parts button,.sm:not(.port) .sg button,.sm:not(.port) #tpGo,.sm:not(.port) .tpb{height:3.4rem;border-radius:1.7rem}.sm:not(.port) .sg{border-radius:1.7rem}.sm:not(.port) #link{height:3.3rem;border-radius:1.65rem}
-.sm:not(.port) #strip{height:5.4rem;bottom:.1rem;grid-template-columns:1.2fr 1.3fr .8fr .95fr .9fr 1.05fr;padding-top:.3rem}.sm:not(.port) #rib{bottom:5.75rem}.sm:not(.port) #now{top:.2rem}.sm:not(.port) #kw{margin-top:.5rem}.sm:not(.port) #kw b{font-size:4rem}.sm:not(.port) .tag small small{display:none}
+.sm:not(.port) #strip{height:5.4rem;bottom:.1rem;grid-template-columns:1.2fr 1.2fr .98fr .95fr .9fr 1.05fr;padding-top:.3rem}.sm:not(.port) #rib{bottom:5.75rem}.sm:not(.port) #now{top:.2rem}.sm:not(.port) #kw{margin-top:.5rem}.sm:not(.port) #kw b{font-size:4rem}.sm:not(.port) .tag small small{display:none}
 .sm:not(.port) .bar b{display:none}.sm:not(.port) .li{padding:.3rem 0;font-size:1.05rem}.sm:not(.port) .li b{font-size:1.35rem}.sm:not(.port)#app .page{padding-top:.2rem}.sm:not(.port) #tNow{grid-gap:.4rem .8rem;margin:.5rem 0 .6rem}.sm:not(.port) #tNow b{font-size:1.8rem}
 .sm.port #strip{padding-top:.2rem}.sm.port #strip .r:nth-child(odd){padding-left:0}.sm.port #strip .r>span{line-height:1.25}.sm.port #strip .r>b{font-size:1.6rem;line-height:1.12}
 .sm:not(.port) .r{padding:0 .65rem}.sm:not(.port) .r:first-child{padding-left:0}.sm.port .five button{padding:0 .78rem!important}.sm .rowb{flex-wrap:wrap}.sm #setup .rowb button{margin:0 .6rem .6rem 0}
@@ -160,3 +160,4 @@ header{position:absolute;z-index:3;left:0;right:0;top:0;height:calc(3.6rem + var
 :root{--e1:#ff9c45;--e2:#5cadff;--t1:#ff9c45;--t2:#5cadff}#pf.fill{--e2:#38e694;--t2:#38e694}.light{--e1:#f08a2c;--e2:#58a6f5;--t1:#a54a00;--t2:#1660b8}.light #pf.fill{--e2:#3ed08a;--t2:#087a47}.calm #pf .mix i{transition:none}
 .sm.port #strip .r>em{display:block;line-height:1.1;font-size:.95rem}.sm.port #strip #pf>em{display:flex}.sm.port #pf .mix{height:1.6rem;margin:.1rem 0}.sm.port #pf .mix b{line-height:1.6rem}.sm:not(.port) #strip .r>em{font-size:.98rem}.sm:not(.port) #strip .r>b{font-size:1.65rem}
 #pf.none{--t1:var(--mut)}
+.r .warn{color:var(--amber);font-weight:600}.r .bad{font-weight:600}

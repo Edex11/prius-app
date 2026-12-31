@@ -71,6 +71,11 @@
   function r(l, b, s) { return '<div class="r"><span>' + l + '</span><b>' + b + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div>'; }
   // the row of readings: each cell is changed by itself, so the power bar can glide
   function cells(a) { var h = $('strip'); if (!h._c || h._c[0].parentNode !== h) { h.innerHTML = ''; h._h = null; h._c = a.map(function () { var e = el('div', 'r'); h.appendChild(e); return e; }); h._c[1].id = 'pf'; h._c[1].innerHTML = '<span><em></em><em></em></span><div class="mix"><i><b></b></i><i><b></b></i></div><em><em></em><em></em></em>'; } a.forEach(function (x, i) { if (x) put(h._c[i], x.slice(15, -6)); }); }
+  // how far the fuel lasts, worked out like the clean Prius app does: 1.5 L kept back, this trip's average after 8 km, 20.5 km/L before that
+  function reach(l) {
+    if (l == null) return 'Reading'; var k = kmpl(T), km = Math.max(0, l - 1.5) * (k && isFinite(k) && T.km > 8 ? Math.min(35, Math.max(12, k)) : 20.5), t = Math.round(D(km) / 5) * 5 + ' ' + U() + ' left';
+    return km < 80 ? '<span class="bad">' + t + '</span>' : km < 160 ? '<span class="warn">' + t + '</span>' : t;
+  }
   // where the power comes from (engine and battery), or where the engine's power goes when it also fills the battery
   function split(d) {
     var e = $('pf'), t = e.children, q = t[1].children, k = d.kw || 0, A = 0, B = 0, a = '', b = '', c = '', l = null, z;
@@ -116,7 +121,7 @@
       if (part) detail(s, d); else {
       var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212');
       cells([r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : 'Pack –'), null,
-        r('Fuel', (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), s.fuel == null ? 'Reading' : n0(s.fuel / TANK * 100) + '% full'), r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? 'Reading' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal'),
+        r('Fuel' + (s.fuel == null ? '' : ' ' + n0(Math.min(100, s.fuel / TANK * 100)) + '%'), (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), reach(s.fuel)), r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? 'Reading' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal'),
         r('This trip', D(T.km).toFixed(1) + sm(U()), (small ? '' : hm(T.t) + ', ') + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')), r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh'), '<span class="up">' + n0(T.out) + ' Wh</span> used')]); split(d);
       }
       if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2) { ribAt = Date.now(); ribbon($('rib'), T.rib || [], 600); }
