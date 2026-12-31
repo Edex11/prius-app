@@ -240,11 +240,11 @@
   // drawing levels: 3 best, 2 full, 1 light, 0 lightest. Auto starts a car screen on light, then goes by how fast it really draws
   function level(n, keep) { lv = n; cap = n > 1 ? (window.PF && !PF.ios ? 1.25 : 2) : 1; View.level(n); $('app').classList.toggle('calm', n < 2); if (keep && cfg.draw === 'auto') { cfg.lv = n; save(); } }
   var trim = 0;                                                             // a tired tablet first gets fewer dots, then the next lower level
-  function startLevel() { trim = 0; if (!cfg.g31) { cfg.g31 = 1; if (TOPL > 2) cfg.lv = cfg.top = null; } level(cfg.draw === 'best' ? TOPL : cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF ? PF.ios ? 3 : 1 : 2); }
+  function startLevel() { trim = 0; View.smooth(cfg.smooth !== 'off'); if (!cfg.g31) { cfg.g31 = 1; if (TOPL > 2) cfg.lv = cfg.top = null; } level(cfg.draw === 'best' ? TOPL : cfg.draw === 'full' ? 2 : cfg.draw === 'light' ? 1 : cfg.draw === 'fast' ? 0 : cfg.lv != null ? cfg.lv : window.PF ? PF.ios ? 3 : 1 : 2); }
   var wn = 0, wt = 0, lastRaw = 0, good = 0, bad = 0;
   function watch(now) {                                                   // the time between screen refreshes tells how hard the unit is working
     var g = now - lastRaw; lastRaw = now; if (g > 700 || g <= 0) return; wn++; wt += g; if (wn < 30) return; var a = wt / wn; wn = wt = 0; fps = Math.round(1000 / Math.max(a, GAP[lv]));
-    var slow = GAP[3] ? 40 : 24; if (lv > 2 && a > slow && !trim) { trim = 1; cap = 1.4; size(); return; }
+    var slow = GAP[3] ? 40 : 24; if (lv > 2 && a > slow && View.smooth()) { View.smooth(false); return; } if (lv > 2 && a > slow && !trim) { trim = 1; cap = 1.4; size(); return; }
     if (cfg.draw !== 'auto') return; if (a > (lv > 2 ? slow : 36) && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < TOPL && lv < (cfg.top == null ? TOPL : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
   }
   function size() {

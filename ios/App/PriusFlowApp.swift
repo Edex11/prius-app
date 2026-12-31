@@ -50,10 +50,10 @@ final class FlowController: UIViewController, WKNavigationDelegate {
         // the build's own check: hold the best graphics level and write its speed and any graphics error on the screen
         if ProcessInfo.processInfo.arguments.contains("--best") {
             let probe = """
-            (function(){localStorage.setItem('flow1',JSON.stringify({draw:'best',g31:1,scene:'coast',theme:'\(ProcessInfo.processInfo.arguments.contains("--light") ? "light" : "dark")'}));var e=[],n=0,t=Date.now(),w=console.warn;console.warn=function(m){e.push('warn '+m);w.apply(console,arguments)};
+            (function(){localStorage.setItem('flow1',JSON.stringify({draw:'best',g31:1,scene:'coast',theme:'\(ProcessInfo.processInfo.arguments.contains("--light") ? "light" : "dark")',smooth:'\(ProcessInfo.processInfo.arguments.contains("--plain") ? "off" : "on")'}));var e=[],n=0,t=Date.now(),w=console.warn;console.warn=function(m){e.push('warn '+m);w.apply(console,arguments)};
             window.onerror=function(m,s,l){e.push(m+' line '+l)};function f(){n++;requestAnimationFrame(f)}requestAnimationFrame(f);
             setInterval(function(){var d=document.getElementById('probe');if(!d){d=document.createElement('pre');d.id='probe';d.style.cssText='position:fixed;left:8px;top:40%;z-index:99;color:#fff;background:#000;font:16px monospace;white-space:pre-wrap;max-width:90%';document.body.appendChild(d)}
-            var g=document.createElement('canvas').getContext('webgl'),x=g&&g.getExtension('WEBGL_debug_renderer_info');d.textContent='best '+document.body.classList.contains('night')+' | '+(n*1000/(Date.now()-t)).toFixed(1)+' fps | '+(g?g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER):'no webgl')+' | errors '+e.length+' '+e.slice(0,2).join(' / ');if(g){var q=g.getExtension('WEBGL_lose_context');q&&q.loseContext()}n=0;t=Date.now()},5000)})();
+            var g=document.createElement('canvas').getContext('webgl'),x=g&&g.getExtension('WEBGL_debug_renderer_info');d.textContent='best '+document.body.classList.contains('night')+' | '+(n*1000/(Date.now()-t)).toFixed(1)+' fps '+(window.View?View.smooth():'')+' | '+(g?g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER):'no webgl')+' | errors '+e.length+' '+e.slice(0,2).join(' / ');if(g){var q=g.getExtension('WEBGL_lose_context');q&&q.loseContext()}n=0;t=Date.now()},5000)})();
             """
             cfg.userContentController.addUserScript(WKUserScript(source: probe, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }

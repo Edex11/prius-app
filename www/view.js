@@ -154,15 +154,16 @@ var View = (function () {
     gl.bindBuffer(gl.ARRAY_BUFFER, FX.quad); gl.enableVertexAttribArray(p.a.p); gl.vertexAttribPointer(p.a.p, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindTexture(gl.TEXTURE_2D, null);
   }
   // four samples for every dot, so thin door gaps and edges of the painted car stay clean. Older browsers go without
+  var smooth = true;
   function multi() {
-    if (!gl.renderbufferStorageMultisample) return null; if (FX.ms) return FX.ms.f ? FX.ms : null; var o = { w: W, h: H, f: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() };
+    if (!smooth || !gl.renderbufferStorageMultisample) return null; if (FX.ms) return FX.ms.f ? FX.ms : null; var o = { w: W, h: H, f: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() };
     gl.bindRenderbuffer(gl.RENDERBUFFER, o.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA8, W, H); gl.bindRenderbuffer(gl.RENDERBUFFER, o.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.DEPTH_COMPONENT24, W, H);
     gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.d); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { nomulti(o); o = { f: null }; } FX.ms = o; return o.f ? o : null;
   }
   function nomulti(o) { if (o && o.f) { gl.deleteFramebuffer(o.f); gl.deleteRenderbuffer(o.c); gl.deleteRenderbuffer(o.d); } }
   function settle(o) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, FX.main.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
   function mirror(th, dim) {
-    var m0 = M, i; M = new Float32Array(m0); for (i = 4; i < 8; i++) M[i] = -M[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, FX.mir.f); gl.viewport(0, 0, FX.mir.w, FX.mir.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (light && solidReady()) { painted(); gl.depthMask(true); M = m0; pass(P.down, FX.mir, FX.m2, 1); return; } gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    var m0 = M, i; M = new Float32Array(m0); for (i = 4; i < 8; i++) M[i] = -M[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, FX.mir.f); gl.viewport(0, 0, FX.mir.w, FX.mir.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (light && solidReady()) { painted(true); gl.depthMask(true); M = m0; pass(P.down, FX.mir, FX.m2, 1); return; } gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     ln(B.shell, col, .5 * dim, th * 3, 3); ln(B.tire, col, .55 * dim, th * 3, 3); ln(B.lamp, mixc(col, WHITE, .75), .7 * dim, th * 3, 3); ln(B.tail, RED, (.8 + brakeNow * 1.6) * dim, th * 3, 3); if (st.on && st.e) ln(B.eng.l, AMBER, .14, th * 2, 3); energy(th * 1.4, .8); M = m0; pass(P.down, FX.mir, FX.m2, 1);
   }
   function glow() { var b = FX.b, i; pass(P.down, FX.main, b[0], 1); for (i = 1; i < b.length; i++) pass(P.down, b[i - 1], b[i], 1); for (i = b.length - 2; i >= 0; i--) pass(P.up, b[i + 1], b[i], i ? .72 : 1, i > 0); pass(P.mix, FX.main, null, .62, false, b[0]); }
@@ -275,7 +276,7 @@ void main(){
   function posts(th) { var L = lampZ(), s = eye[0] > 0 ? -1 : 1, k; for (k = -2; k <= 2; k++) { var z = L + k * 32; if (z < -40 || z > 34) continue; ln(s < 0 ? B.postL : B.postR, [.5, .56, .62], .3, th * 2.2, 4, 0, [s * 6.7, 0, z], 1); ln(B.bulb, [1, .8, .52], 2.4, th * 8, 4, 0, [s * 5.6, 0, z], 1); } }
 
   /* ---------- the light theme's car: painted body, tinted windows, turning wheels. Made ready the first time it is needed ---------- */
-  var SOL_V = 'attribute vec3 p,n,c;attribute float k;uniform mat4 m;uniform vec3 e;uniform float spin;varying vec3 N,Q,C;varying float K;void main(){vec3 q=p*.000125,o=n;if(k>4.5&&k<5.5){float z0=q.z<0.?-1.34:1.36,s=sin(spin),u=cos(spin);vec2 d=vec2(q.y-.326,q.z-z0);q.y=.326+d.x*u+d.y*s;q.z=z0+d.y*u-d.x*s;o.yz=vec2(n.y*u+n.z*s,n.z*u-n.y*s);}Q=q;N=o;C=c;K=k;gl_Position=m*vec4(q,1.);}';
+  var SOL_V = 'attribute vec4 pk;attribute vec4 n4,c4;uniform mat4 m;uniform vec3 e;uniform float spin;varying vec3 N,Q,C;varying float K;void main(){vec3 n=n4.xyz,q=pk.xyz*.000125,o=n;float k=pk.w;if(k>4.5&&k<5.5){float z0=q.z<0.?-1.34:1.36,s=sin(spin),u=cos(spin);vec2 d=vec2(q.y-.326,q.z-z0);q.y=.326+d.x*u+d.y*s;q.z=z0+d.y*u-d.x*s;o.yz=vec2(n.y*u+n.z*s,n.z*u-n.y*s);}Q=q;N=o;C=c4.xyz;K=k;gl_Position=m*vec4(q,1.);}';
   var SOL_F = `precision highp float;uniform vec3 e,paint,glow;uniform float rv,brk,on,ghost,dim;varying vec3 N,Q,C;varying float K;
 vec3 room(vec3 r){vec3 s=mix(vec3(.93,.96,.98),vec3(.50,.68,.85),smoothstep(0.,.7,r.y));s+=vec3(.5)*smoothstep(.80,.97,r.y);return mix(vec3(.36,.38,.39)*(.75+.5*smoothstep(-.5,-.02,r.y)),s,smoothstep(-.05,.06,r.y));}
 void main(){if(Q.z>rv)discard;vec3 v=normalize(e-Q),n=normalize(N);if(dot(n,v)<0.)n=-n;float nv=max(dot(n,v),0.),f=pow(1.-nv,5.);vec3 r=reflect(-v,n),S=normalize(vec3(.42*sign(e.x),.82,-.38)),b=C*C;
@@ -295,15 +296,15 @@ void main(){if(Q.z>rv)discard;vec3 v=normalize(e-Q),n=normalize(N);if(dot(n,v)<0
   var PAINT = { white: [.90, .915, .92], silver: [.56, .60, .63], red: [.60, .045, .05], blue: [.055, .22, .50], black: [.035, .04, .045] }, paint = PAINT.white;
   function solidReady() {
     if (P.sol) return true; if (typeof SOLID === 'undefined') return false; P.sol = prog(SOL_V, SOL_F); P.prt = prog(BODY_V, PRT_F); P.shd = prog(SHD_V, SHD_F); B.sq = buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
-    ['a', 'b'].forEach(function (k) { var s = SOLID[k], p = new Int16Array(raw(s.p)), n = new Int8Array(raw(s.n)), c = new Uint8Array(raw(s.c)), g = new Uint8Array(raw(s.k)), N = g.length, d = new ArrayBuffer(N * 16), w = new Int16Array(d), i8 = new Int8Array(d), u8 = new Uint8Array(d), t = new Uint16Array(raw(s.t)); for (var i = 0; i < N; i++) { w[i * 8] = p[i * 3]; w[i * 8 + 1] = p[i * 3 + 1]; w[i * 8 + 2] = p[i * 3 + 2]; u8[i * 16 + 6] = g[i]; i8[i * 16 + 8] = n[i * 3]; i8[i * 16 + 9] = n[i * 3 + 1]; i8[i * 16 + 10] = n[i * 3 + 2]; u8[i * 16 + 12] = c[i * 3]; u8[i * 16 + 13] = c[i * 3 + 1]; u8[i * 16 + 14] = c[i * 3 + 2]; } B['s' + k] = { v: buf(d), i: buf(t, 1), n: t.length }; });
+    ['a', 'b'].forEach(function (k) { var s = SOLID[k], p = new Int16Array(raw(s.p)), n = new Int8Array(raw(s.n)), c = new Uint8Array(raw(s.c)), g = new Uint8Array(raw(s.k)), N = g.length, d = new ArrayBuffer(N * 16), w = new Int16Array(d), i8 = new Int8Array(d), u8 = new Uint8Array(d), t = new Uint16Array(raw(s.t)); for (var i = 0; i < N; i++) { w[i * 8] = p[i * 3]; w[i * 8 + 1] = p[i * 3 + 1]; w[i * 8 + 2] = p[i * 3 + 2]; w[i * 8 + 3] = g[i]; i8[i * 16 + 8] = n[i * 3]; i8[i * 16 + 9] = n[i * 3 + 1]; i8[i * 16 + 10] = n[i * 3 + 2]; u8[i * 16 + 12] = c[i * 3]; u8[i * 16 + 13] = c[i * 3 + 1]; u8[i * 16 + 14] = c[i * 3 + 2]; } B['s' + k] = { v: buf(d), i: buf(t, 1), n: t.length }; });
     return true;
   }
   function sol(b, ghost) {
     var p = P.sol, u = p.u; gl.useProgram(p.p); gl.uniformMatrix4fv(u.m, false, M); gl.uniform3fv(u.e, eye); gl.uniform1f(u.spin, -spin); gl.uniform3fv(u.paint, paint); gl.uniform3fv(u.glow, col); gl.uniform1f(u.rv, rv); gl.uniform1f(u.brk, brakeNow || (!best && st.brake ? 1 : 0)); gl.uniform1f(u.on, st.on ? 1 : 0); gl.uniform1f(u.ghost, ghost || 0); gl.uniform1f(u.dim, 1);
-    gl.bindBuffer(gl.ARRAY_BUFFER, b.v); [['p', 3, gl.SHORT, false, 0], ['k', 1, gl.UNSIGNED_BYTE, false, 6], ['n', 3, gl.BYTE, true, 8], ['c', 3, gl.UNSIGNED_BYTE, true, 12]].forEach(function (q) { var i = p.a[q[0]]; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, q[1], q[2], q[3], 16, q[4]); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.i); gl.drawElements(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.v); [['pk', 4, gl.SHORT, false, 0], ['n4', 4, gl.BYTE, true, 8], ['c4', 4, gl.UNSIGNED_BYTE, true, 12]].forEach(function (q) { var i = p.a[q[0]]; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, q[1], q[2], q[3], 16, q[4]); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.i); gl.drawElements(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0);
   }
   function part(m, c, a) { if (!m) return; var p = P.prt; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.m, false, M); gl.uniform3fv(p.u.e, eye); gl.uniform1f(p.u.rv, rv); gl.uniform3fv(p.u.c, c); gl.uniform1f(p.u.a, a); mesh(p, m); }
-  function painted() { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); sol(B.sa); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); sol(B.sb); }
+  function painted(bare) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); sol(B.sa); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); if (!bare) sol(B.sb); }
   // deeper versions of the energy colours, which stay visible on white
   function deepc(c) { return c === GREEN ? [.02, .62, .32] : c === BLUE ? [.05, .36, .92] : c === AMBER ? [.95, .38, .02] : c; }
   function drawSolid(th, fine) {
@@ -435,6 +436,7 @@ void main(){if(Q.z>rv)discard;vec3 v=normalize(e-Q),n=normalize(N);if(dot(n,v)<0
       return true;
     },
     size: function (o) { if (!mx) return; box = null; dpr = Math.min(window.devicePixelRatio || 1, o.max || 2); W = cv.width = Math.round(cv.clientWidth * dpr); H = cv.height = Math.round(cv.clientHeight * dpr); var q = Math.min(dpr, weak ? 1 : best ? 2 : 1.5); mw = mc2.width = Math.round(cv.clientWidth * q); mh = mc2.height = Math.round(cv.clientHeight * q); off = [o.x || 0, o.y || 0]; fit = o.fit; port = o.port; hole = o.hole; stale = true; },
+    smooth: function (y) { if (y === undefined) return smooth && light && !!gl.renderbufferStorageMultisample; smooth = y; stale = true; },
     paint: function (n) { var p = PAINT[n] || PAINT.white; if (p !== paint) { paint = p; stale = true; } },
     scene: function (n, day) { if (!SKY[n]) n = 'city'; if (n === scene && day === light) return; scene = n; light = day; stale = true; woke = Date.now(); },
     level: function (n) { if (!ok) n = 0; best = n > 2; HOME.pitch = best ? .135 : .26; if (goal === HOME && !touched) pitchT = HOME.pitch; sweep = 40; weak = n < 2; fast = n < 1; calm = n < 2 && calm; box = null; stale = true; }, calm: function (x) { calm = x; }, set: function (k, v) { if (st[k] === v) return; if (k === 'soc' ? Math.round(v / 100 * 14) !== Math.round(st.soc / 100 * 14) : k === 'on' || k === 'b' || k === 'e' || k === 'w') stale = true; st[k] = v; }, weak: function () { return weak; }, stats: function () { return [drawn, Math.round(cost)]; }, view: function () { return ver; }, tint: function (c) { colT = c; }, at: at, HUB: HUB, near: function (i) { return HUB[i][0] * Math.sin(yaw) > 0; },
