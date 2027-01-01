@@ -35,10 +35,15 @@
 
   /* ---------- trip ---------- */
   var T, hist = [], lastT = 0, was = null, before = [], demoLine = [];
-  function fresh() { T = { at: Date.now(), t: 0, km: 0, fuel: 0, out: 0, back: 0, ev: 0, max: 0, run: 0, starts: 0, m: {}, rib: [] }; hist = []; was = null; lastT = 0; }
+  function fresh() { T = { at: Date.now(), t: 0, km: 0, fuel: 0, out: 0, back: 0, ev: 0, max: 0, run: 0, starts: 0, pk: 0, pf: 0, pd: null, m: {}, rib: [] }; hist = []; was = null; lastT = 0; }
   function kmpl(t) { return t.fuel > .001 ? t.km / t.fuel : t.km > .05 ? Infinity : null; }
-  function endTrip() { if (T.km >= .2 && !Link.demo) { T.rib = squeeze(T.rib); cfg.trips.unshift(T); cfg.trips.length = Math.min(60, cfg.trips.length); } cfg.cur = null; save(); fresh(); }
-  fresh(); if (cfg.cur) { if (Date.now() - cfg.cur.seen < 1200000) T = cfg.cur; else { T = cfg.cur; endTrip(); } }
+  // standing still is held apart: a stop under 5 minutes (a red light) joins the drive when the car moves again, anything else is parked time
+  function add(o, d, dt) { o.t += dt; if (d.lph) o.fuel += d.lph * dt / 3600; if (d.eng) o.run = (o.run || 0) + dt; var c = LET[d.mode], R = o.rib || (o.rib = []), e = R[R.length - 1]; o.m = o.m || {}; o.m[c] = (o.m[c] || 0) + dt; if (e && e[0] === c) e[1] += dt; else R.push([c, dt]); if (R.length > 900) o.rib = squeeze(R); }
+  function parked(t) { var p = t.pd; if (p) { t.pk = (t.pk || 0) + p.t; t.pf = (t.pf || 0) + p.fuel; t.pd = null; } }
+  function joined(t) { var p = t.pd; if (!p) return; if (t.t < .5 || p.t >= 300) return parked(t); t.t += p.t; t.fuel += p.fuel; t.run = (t.run || 0) + p.run; Object.keys(p.m).forEach(function (k) { t.m[k] = (t.m[k] || 0) + p.m[k]; }); p.rib.forEach(function (x) { var e = t.rib[t.rib.length - 1]; if (e && e[0] === x[0]) e[1] += x[1]; else t.rib.push(x); }); t.pd = null; }
+  var FAIR = 2;                                                             // km: under this the km/L says more about the warm-up than about the drive
+  function endTrip() { parked(T); if (T.km >= .2 && !Link.demo) { T.rib = squeeze(T.rib); cfg.trips.unshift(T); cfg.trips.length = Math.min(60, cfg.trips.length); } cfg.cur = null; save(); fresh(); }
+  fresh(); if (cfg.cur) { if (Date.now() - cfg.cur.seen < 180000) T = cfg.cur; else { T = cfg.cur; endTrip(); } }
   // what powered the car, as short runs: [mode letter, seconds]
   var LET = { ready: 'r', ev: 'e', regen: 'b', both: 'h', engine: 'g', charge: 'c' }, COL = { r: '#4a5a62', e: '#38e694', b: '#2fdcd6', h: '#5cadff', g: '#ff9c45', c: '#ffd047' }, NAME = { e: 'Electric', b: 'Braking', h: 'Hybrid', g: 'Engine', c: 'Charging' };
   function squeeze(a) { var tot = 0, o = []; a.forEach(function (x) { tot += x[1]; }); var min = tot / 120; a.forEach(function (x) { var l = o[o.length - 1]; if (l && (l[0] === x[0] || x[1] < min)) l[1] += x[1]; else o.push([x[0], x[1]]); }); return o.map(function (x) { return [x[0], Math.round(x[1])]; }); }
@@ -55,8 +60,8 @@
     if (!d.eng && d.kw != null) { before.push([n, d.kw]); while (n - before[0][0] > 4000) before.shift(); } was = d.eng;
   }
   function count(d) {
-    var n = Date.now(), dt = lastT ? Math.min(3, (n - lastT) / 1000) : 0; lastT = n; if (!d.on || !dt) return; var km = d.v * dt / 3600; T.t += dt; T.km += km; T.max = Math.max(T.max, d.v); if (d.lph) T.fuel += d.lph * dt / 3600; if (d.mv && !d.e) T.ev += km; if (d.eng) T.run = (T.run || 0) + dt; learn(d);
-    var c = LET[d.mode], R = T.rib || (T.rib = []), e = R[R.length - 1]; T.m = T.m || {}; T.m[c] = (T.m[c] || 0) + dt; if (e && e[0] === c) e[1] += dt; else R.push([c, dt]); if (R.length > 900) T.rib = squeeze(R);
+    var n = Date.now(), dt = lastT ? Math.min(3, (n - lastT) / 1000) : 0; lastT = n; if (!d.on || !dt) return; var km = d.v * dt / 3600; T.km += km; T.max = Math.max(T.max, d.v); if (d.mv && !d.e) T.ev += km; learn(d);
+    if (d.mv) { joined(T); add(T, d, dt); } else add(T.pd || (T.pd = { t: 0, fuel: 0, run: 0, m: {}, rib: [] }), d, dt);
     if (d.kw != null) { if (d.kw > 0) T.out += d.kw * dt / 3.6; else if (d.mode === 'regen') T.back -= d.kw * dt / 3.6; if (!hist.length || n - hist[hist.length - 1][0] > 1000) { hist.push([n, d.kw]); while (hist.length && n - hist[0][0] > 300000) hist.shift(); } }
     if (!Link.demo && n - (cfg.cur && cfg.cur.seen || 0) > 15000) { cfg.cur = T; T.seen = n; save(); }
   }
@@ -122,9 +127,9 @@
       var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212');
       cells([r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : 'Pack –'), null,
         r('Fuel' + (s.fuel == null ? '' : ' ' + n0(Math.min(100, s.fuel / TANK * 100)) + '%'), (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), reach(s.fuel)), r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? 'Reading' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal'),
-        r('This trip', D(T.km).toFixed(1) + sm(U()), (small ? '' : hm(T.t) + ', ') + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')), r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh'), '<span class="up">' + n0(T.out) + ' Wh</span> used')]); split(d);
+        r('This trip', D(T.km).toFixed(1) + sm(U()), T.km < FAIR && !Link.demo ? hm(T.t) + ' driving' : (small ? '' : hm(T.t) + ', ') + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')), r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh'), '<span class="up">' + n0(T.out) + ' Wh</span> used')]); split(d);
       }
-      if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2) { ribAt = Date.now(); ribbon($('rib'), T.rib || [], 600); }
+      if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2 && !T.pd) { ribAt = Date.now(); ribbon($('rib'), (T.rib || []).concat(T.pd ? T.pd.rib : []), 600); }
       $('tBat').children[0].textContent = s.soc == null ? '' : Math.round(s.soc) + '%'; $('tBat').children[1].textContent = '';
       $('tEng').style.opacity = d.e && !port ? 1 : 0; $('tEng').children[0].textContent = d.e && !port ? '≈ ' + n0(d.ek) + ' kW' : ''; $('tEng').children[1].textContent = d.e && !port ? n0(s.rpm) + ' rpm' : ''; var eb = doc.querySelector('#parts [data-k=engine]'); if (eb) put(eb, 'Engine' + (port && d.e ? sm('≈ ' + n0(d.ek) + ' kW') : ''));      // upright, the engine's power is shown on its own button
       [].forEach.call(doc.querySelectorAll('.tag.w'), function (e, i) { var q = tp(), h = tt4(); put(e, q ? Pt(q[i]) + sm(cfg.tire) + (h && !port ? sm(' ' + n0(C(h[i])) + '°') : '') : ''); e.classList.toggle('low', !!low[i]); });
@@ -147,10 +152,10 @@
 
   /* ---------- the end of a drive ---------- */
   function finish(t) {
-    if (!(t.km >= .2)) return; var e = kmpl(t), old = cfg.trips.slice(Link.demo ? 0 : 1).filter(function (x) { return x.km >= .5; }).slice(0, 20), f = 0, k = 0; old.forEach(function (x) { f += x.fuel; k += x.km; }); var av = f > .05 ? k / f : null, u = mi() ? ' mpg' : ' km/L', c = '';
-    if (av && e) c = e >= av * 1.03 ? 'Better than your usual ' + eco(av) + u : e <= av * .97 ? 'Your usual is ' + eco(av) + u : 'Right at your usual ' + eco(av) + u;
-    $('fT').textContent = Link.demo ? 'Demo drive finished' : 'Drive finished'; $('fB').firstChild.textContent = eco(e); $('fB').lastChild.textContent = u.trim(); $('fC').textContent = c;
-    var b = function (v, un, l) { return '<div><b>' + v + sm(un) + '</b><span>' + l + '</span></div>'; }; $('fL').innerHTML = b(D(t.km).toFixed(1), U(), 'Distance') + b(Math.max(1, Math.round(t.t / 60)), 'min', 'Time') + b(Math.round(t.ev / t.km * 100), '%', 'Engine off') + b(n0(t.back), 'Wh', 'From braking'); $('fK').innerHTML = key(t.m || {});
+    if (!(t.km >= .2)) return; parked(t); var short = t.km < FAIR && !Link.demo, pk = t.pk || 0, e = kmpl(t), old = cfg.trips.slice(Link.demo ? 0 : 1).filter(function (x) { return x.km >= FAIR; }).slice(0, 20), f = 0, k = 0; old.forEach(function (x) { f += x.fuel; k += x.km; }); var av = f > .05 ? k / f : null, u = mi() ? ' mpg' : ' km/L', c = '';
+    if (short) c = 'Under ' + D(FAIR).toFixed(mi() ? 1 : 0) + ' ' + U() + ' is too short for a fair' + u; else if (av && e) c = e >= av * 1.03 ? 'Better than your usual ' + eco(av) + u : e <= av * .97 ? 'Your usual is ' + eco(av) + u : 'Right at your usual ' + eco(av) + u;
+    $('fT').textContent = Link.demo ? 'Demo drive finished' : 'Drive finished'; $('fB').firstChild.textContent = short ? D(t.km).toFixed(1) : eco(e); $('fB').lastChild.textContent = short ? U() : u.trim(); $('fC').textContent = c || (pk >= 60 ? 'Plus ' + Math.round(pk / 60) + ' min parked with the car on' : ''); $('fC').className = short ? 'mut' : '';
+    var b = function (v, un, l) { return '<div><b>' + v + sm(un) + '</b><span>' + l + '</span></div>'; }; $('fL').innerHTML = (short ? '' : b(D(t.km).toFixed(1), U(), 'Distance')) + b(Math.max(1, Math.round(t.t / 60)), 'min', 'Driving') + (short ? b(Math.round(pk / 60), 'min', 'Parked') : '') + b(Math.round(t.ev / t.km * 100), '%', 'Engine off') + b(n0(t.back), 'Wh', 'From braking'); $('fK').innerHTML = key(t.m || {});
     var bigm = Object.keys(NAME).sort(function (x, y) { return ((t.m || {})[y] || 0) - ((t.m || {})[x] || 0); })[0]; Object.keys(LET).forEach(function (k) { if (LET[k] === bigm) endTint = MODE[k][2]; });
     zoom(''); page !== 'flow' && go('flow'); $('fin').hidden = false; $('app').classList.add('ending'); show(); ribbon($('fR'), t.rib || []); View.reveal(); kick();
   }
@@ -167,10 +172,10 @@
   }
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function trip() {
-    put($('tM'), key(T.m || {}));
+    put($('tM'), key(T.m || {})); var pk = (T.pk || 0) + (T.pd ? T.pd.t : 0), pf = (T.pf || 0) + (T.pd ? T.pd.fuel : 0);
     var c = function (b, u, l) { return '<div><b>' + b + sm(u) + '</b><span>' + l + '</span></div>'; }, ec = mi() ? 'mpg' : 'km/L';
-    put($('tNow'), c(D(T.km).toFixed(1), U(), 'Distance') + c(Math.floor(T.t / 60), 'min', 'Time') + c(eco(kmpl(T)), ec, 'Average') + c(T.fuel.toFixed(2), 'L', 'Fuel') + c(T.km > .02 ? Math.round(T.ev / T.km * 100) : 0, '%', 'On battery') + c(n0(T.out), 'Wh', 'Battery used') + c(n0(T.back), 'Wh', 'From braking') + c(n0(D(T.max)), mi() ? 'mph' : 'km/h', 'Fastest'));
-    put($('tOld'), cfg.trips.length ? cfg.trips.map(function (t) { var d = new Date(t.at); return '<div class="old"><div><b>' + d.getDate() + ' ' + MON[d.getMonth()] + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</b><span>' + hm(t.t) + '</span></div><div><b>' + D(t.km).toFixed(1) + ' ' + U() + '</b><span>' + eco(kmpl(t)) + ' ' + ec + '</span></div></div>'; }).join('') : '<p class="mut">Your drives are listed here after the car turns off. Demo drives are not kept.</p>');
+    put($('tNow'), c(D(T.km).toFixed(1), U(), 'Distance') + c(Math.floor(T.t / 60), 'min', 'Driving' + (pk >= 60 ? ', ' + Math.floor(pk / 60) + ' parked' : '')) + c(T.km < FAIR && !Link.demo ? '–' : eco(kmpl(T)), ec, T.km < FAIR && !Link.demo ? 'After ' + D(FAIR).toFixed(mi() ? 1 : 0) + ' ' + U() : 'Average') + c(T.fuel.toFixed(2), 'L', 'Fuel' + (pf >= .005 ? ', +' + pf.toFixed(2) + ' parked' : '')) + c(T.km > .02 ? Math.round(T.ev / T.km * 100) : 0, '%', 'On battery') + c(n0(T.out), 'Wh', 'Battery used') + c(n0(T.back), 'Wh', 'From braking') + c(n0(D(T.max)), mi() ? 'mph' : 'km/h', 'Fastest'));
+    put($('tOld'), cfg.trips.length ? cfg.trips.map(function (t) { var d = new Date(t.at); return '<div class="old"><div><b>' + d.getDate() + ' ' + MON[d.getMonth()] + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</b><span>' + hm(t.t) + '</span></div><div><b>' + D(t.km).toFixed(1) + ' ' + U() + '</b><span>' + (t.km < FAIR ? 'short drive' : eco(kmpl(t)) + ' ' + ec) + '</span></div></div>'; }).join('') : '<p class="mut">Your drives are listed here after the car turns off. Demo drives are not kept.</p>');
     var cv = $('graph'), q = Math.min(devicePixelRatio || 1, 2), W = cv.width = Math.round(cv.clientWidth * q), H = cv.height = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), f = REM * q; if (!W) return;
     var mx = 10; hist.forEach(function (h) { mx = Math.max(mx, Math.abs(h[1])); }); mx = Math.ceil(mx / 10) * 10; var L = f * 2.4, mid = (H - f * 1.6) / 2, y = function (v) { return mid - v / mx * (mid - f * .7); }, now = Date.now(), x = function (t) { return W - (now - t) / 300000 * (W - L); };
     g.font = '500 ' + f + 'px Saira,sans-serif'; g.textBaseline = 'middle'; [mx, 0, -mx].forEach(function (v) { g.fillStyle = lit ? '#46565c' : '#a6b5ba'; g.textAlign = 'left'; g.fillText(v > 0 ? v + '' : v ? '\u2212' + mx : '0', 0, y(v)); g.fillStyle = lit ? 'rgba(10,30,35,.18)' : 'rgba(255,255,255,.14)'; g.fillRect(L, y(v), W, 1); });

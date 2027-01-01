@@ -161,3 +161,5 @@ header{position:absolute;z-index:3;left:0;right:0;top:0;height:calc(3.6rem + var
 .sm.port #strip .r>em{display:block;line-height:1.1;font-size:.95rem}.sm.port #strip #pf>em{display:flex}.sm.port #pf .mix{height:1.6rem;margin:.1rem 0}.sm.port #pf .mix b{line-height:1.6rem}.sm:not(.port) #strip .r>em{font-size:.98rem}.sm:not(.port) #strip .r>b{font-size:1.65rem}
 #pf.none{--t1:var(--mut)}
 .r .warn{color:var(--amber);font-weight:600}.r .bad{font-weight:600}
+#fC.mut{color:var(--mut)}
+.sm:not(.port) #fin{padding:3.2rem 1.8rem 1rem;background:linear-gradient(90deg,rgba(var(--b0),.96) 40%,rgba(var(--b0),0) 62%)}.sm:not(.port) #fB b{font-size:5.8rem}.sm:not(.port) #fL{grid-column-gap:1.25rem}.sm:not(.port) #fL b{font-size:1.65rem}.sm:not(.port) #fL b small{font-size:.95rem}.sm:not(.port) #fL span{font-size:.95rem}.sm:not(.port) #fR{max-width:23rem}.sm:not(.port) #fK{max-width:23rem}.sm:not(.port) #fC{max-width:23rem;font-size:1.1rem}
