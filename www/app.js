@@ -42,7 +42,11 @@
   function parked(t) { var p = t.pd; if (p) { t.pk = (t.pk || 0) + p.t; t.pf = (t.pf || 0) + p.fuel; t.pd = null; } }
   function joined(t) { var p = t.pd; if (!p) return; if (t.t < .5 || p.t >= 300) return parked(t); t.t += p.t; t.fuel += p.fuel; t.run = (t.run || 0) + p.run; Object.keys(p.m).forEach(function (k) { t.m[k] = (t.m[k] || 0) + p.m[k]; }); p.rib.forEach(function (x) { var e = t.rib[t.rib.length - 1]; if (e && e[0] === x[0]) e[1] += x[1]; else t.rib.push(x); }); t.pd = null; }
   var FAIR = 2;                                                             // km: under this the km/L says more about the warm-up than about the drive
-  function endTrip() { parked(T); if (T.km >= .2 && !Link.demo) { T.rib = squeeze(T.rib); cfg.trips.unshift(T); cfg.trips.length = Math.min(60, cfg.trips.length); } cfg.cur = null; save(); fresh(); }
+  // fuel and distance of every drive by month, kept after old drives leave the list. Each drive keeps the fuel price of its day
+  function used(t) { return t.fuel + (t.pf || 0) + (t.pd ? t.pd.fuel : 0); }
+  function bank(t) { var d = new Date(t.at), k = d.getFullYear() + '-' + pad(d.getMonth() + 1), m = cfg.mon[k] || (cfg.mon[k] = { km: 0, fuel: 0, cost: 0, un: 0 }), f = used(t), p = t.pr || cfg.price; m.km += t.km; m.fuel += f; if (p) { m.cost += f * p; t.pr = p; } else m.un += f; }
+  if (!cfg.mon) { cfg.mon = {}; cfg.trips.forEach(bank); }
+  function endTrip() { parked(T); if (!Link.demo && (T.km > 0 || T.pf > 0)) { bank(T); if (cfg.odo != null) cfg.odo += T.km; } if (T.km >= .2 && !Link.demo) { T.rib = squeeze(T.rib); cfg.trips.unshift(T); cfg.trips.length = Math.min(60, cfg.trips.length); } cfg.cur = null; save(); fresh(); }
   fresh(); if (cfg.cur) { if (Date.now() - cfg.cur.seen < 180000) T = cfg.cur; else { T = cfg.cur; endTrip(); } }
   // what powered the car, as short runs: [mode letter, seconds]
   var LET = { ready: 'r', ev: 'e', regen: 'b', both: 'h', engine: 'g', charge: 'c' }, COL = { r: '#4a5a62', e: '#38e694', b: '#2fdcd6', h: '#5cadff', g: '#ff9c45', c: '#ffd047' }, NAME = { e: 'EV', b: 'Braking', h: 'Hybrid', g: 'Engine', c: 'Charging' };
@@ -60,7 +64,7 @@
     if (!d.eng && d.kw != null) { before.push([n, d.kw]); while (n - before[0][0] > 4000) before.shift(); } was = d.eng;
   }
   function count(d) {
-    var n = Date.now(), dt = lastT ? Math.min(3, (n - lastT) / 1000) : 0; lastT = n; if (!d.on || !dt) return; var km = d.v * dt / 3600; T.km += km; T.max = Math.max(T.max, d.v); if (d.mv && !d.e) T.ev += km; learn(d);
+    var n = Date.now(), dt = lastT ? Math.min(3, (n - lastT) / 1000) : 0; lastT = n; if (!d.on || !dt) return; if (Flow.more) Flow.more.tick(d); var km = d.v * dt / 3600; T.km += km; T.max = Math.max(T.max, d.v); if (d.mv && !d.e) T.ev += km; learn(d);
     if (d.mv) { joined(T); add(T, d, dt); } else add(T.pd || (T.pd = { t: 0, fuel: 0, run: 0, m: {}, rib: [] }), d, dt);
     if (d.kw != null) { if (d.kw > 0) T.out += d.kw * dt / 3.6; else if (d.mode === 'regen') T.back -= d.kw * dt / 3.6; if (!hist.length || n - hist[hist.length - 1][0] > 1000) { hist.push([n, d.kw]); while (hist.length && n - hist[0][0] > 300000) hist.shift(); } }
     if (!Link.demo && n - (cfg.cur && cfg.cur.seen || 0) > 15000) { cfg.cur = T; T.seen = n; save(); }
@@ -69,7 +73,7 @@
   /* ---------- screens ---------- */
   var IC = { flow: 'M13 3L6 13.500h5L10.500 21 18 10.500h-5z', battery: 'M3 8h15v9H3zM21 11v3M7 11v3M10.500 11v3M14 11v3', trip: 'M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7', setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' }, page = 'flow';
   [['flow', 'Flow'], ['battery', 'Battery'], ['trip', 'Trip'], ['setup', 'Setup']].forEach(function (p) { var b = el('button'); b.type = 'button'; b.dataset.p = p[0]; b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + IC[p[0]] + '"/></svg>'; b.appendChild(el('span', '', p[1])); b.onclick = function () { go(p[0]); }; $('nav').appendChild(b); });
-  function go(p) { page = p; body.dataset.page = p; if (p !== 'flow' && !$('fin').hidden) unfin(); [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.p === p); }); if (p === 'setup') setup(); show(); kick(); }
+  function go(p) { page = p; body.dataset.page = p; if (p !== 'flow' && !$('fin').hidden) unfin(); [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.p === p); }); if (p === 'setup') { setup(); if (Flow.more) Flow.more.list(); } show(); kick(); }
 
   var ARC = 247.4, ARCS = 410;                                                    // lengths of the half power arc and the speed arc
   function arc(e, len, f) { e.style.strokeDasharray = Math.max(.01, f * len).toFixed(1) + ' 2000'; }
@@ -240,7 +244,7 @@
     else if (k === 'scanned') { if (PF.bluetoothOn()) txt($('pkSay'), Object.keys(found).some(function (k) { return /v-?link/i.test(found[k].name); }) ? 'Search finished. Pick the name with Vlink in it.' : Object.keys(found).length ? 'No iCar Pro found. It hides while ' + (PF.ios ? 'another phone or app is connected to it: close the other Prius app' : 'a phone is connected to it: close the Prius app on your iPhone or turn its Bluetooth off') + ', then search again.' : PF.ios ? 'Nothing found. Check that the adapter is plugged in and Bluetooth is allowed for Prius Flow, then search again.' : 'Nothing found. Check that the adapter is plugged in and location is on for this screen, then search again.'); }
     else if (k === 'show') { kick(); Link.auto(); } else Link.fromApp(k, d);
   };
-  window.flowBack = function () { if (!$('pick').hidden) { shut(); return true; } if (!$('fin').hidden) { unfin(); return true; } if (page !== 'flow') { go('flow'); return true; } if (part) { zoom(''); return true; } return false; };
+  window.flowBack = function () { if (Flow.more && Flow.more.back()) return true; if (!$('pick').hidden) { shut(); return true; } if (!$('fin').hidden) { unfin(); return true; } if (page !== 'flow') { go('flow'); return true; } if (part) { zoom(''); return true; } return false; };
   if (PF) { $('pkX').onclick = shut; $('pkScan').onclick = scan; $('pkSet').onclick = function () { PF.bluetooth(); }; $('pkWifi').onclick = function () { shut(); go('flow'); Link.quit = false; Link.use({ id: 'ip:192.168.0.10:35000', name: 'Wi-Fi adapter' }); }; $('cPick').hidden = false; if (PF.ios) { $('pkWifi').hidden = true; txt($('pkSet'), 'iPhone settings'); } $('cPick').onclick = pick; txt($('copy'), 'Show the car log'); txt($('copySay'), 'If something fails or stays empty, show the log and send Claude a photo of it.'); try { Link.log.push(PF.about()); } catch (e) {} }
 
   var lock = null; function awake(on) { if (PF) { PF.awake(on); return; } if (on && navigator.wakeLock && !lock) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {}); else if (!on && lock) { lock.release(); lock = null; } }
@@ -268,7 +272,7 @@
     if (cfg.draw !== 'auto') return; if (a > (lv > 2 ? slow : 36) && lv > 0) { good = 0; if (lv === 1 && !bad) { bad = 1; View.calm(true); return; } bad = 0; cfg.top = lv - 1; level(lv - 1, 1); size(); } else if (a < 21 && lv < TOPL && lv < (cfg.top == null ? TOPL : cfg.top)) { if (++good > 10) { good = 0; level(lv + 1, 1); size(); } } else good = 0;
   }
   function size() {
-    if (!$('tpS').hidden && doc.activeElement && doc.activeElement.tagName === 'INPUT') return;      // the keyboard is open: keep the layout
+    if ((!$('tpS').hidden || !$('more').hidden) && doc.activeElement && doc.activeElement.tagName === 'INPUT') return;      // the keyboard is open: keep the layout
     var w = innerWidth, h = innerHeight; port = h > w; body.classList.toggle('night', lv > 2); small = Math.min(w, h) < 400 && Math.max(w, h) < 740; $('app').classList.toggle('sm', small);
     GAP[3] = small ? 28 : 0;                                              // a phone from before 2018: a steady 30 pictures a second keeps it cool
     REM = small ? port ? Math.min(w / 25, h / 45.9) : Math.min(h / 29.3, w / 50.5) : port ? Math.min(w / 25, h / 52) : Math.max(10.5, Math.min(h / 33, w / 62)); doc.documentElement.style.fontSize = REM + 'px'; $('app').classList.toggle('port', port); var hd = doc.querySelector('header'), nv = $('nav'); if (port && nv.parentNode === hd) $('app').appendChild(nv); else if (!port && nv.parentNode !== hd) hd.insertBefore(nv, hd.firstChild); tab = !port && w / h < 1.55; $('app').classList.toggle('tab', tab);
@@ -300,8 +304,8 @@
     }
     if (mv) requestAnimationFrame(frame); else busy = false;
   }
+  window.Flow = { read: read, trip: function () { return T; }, cfg: cfg, line: line, low: lowTire, used: used, size: function () { size(); setTimeout(size, 400); }, help: { $: $, el: el, sm: sm, put: put, txt: txt, save: save, pad: pad, day: day, D: D, K: function (v) { return mi() ? v / KM : v; }, U: U, WH: WH, MON: MON } };
   $('app').classList.add('idle'); View.init($('car'), $('mov'), kick); startLevel();
   linkShow(); size(); go('flow'); View.reveal(); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(size);
   if (PF) setTimeout(function () { Link.auto(); }, 600);
-  window.Flow = { read: read, trip: function () { return T; }, cfg: cfg };
 })();
