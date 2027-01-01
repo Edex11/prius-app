@@ -127,7 +127,7 @@
       var s1 = s.amps == null ? '–' : (s.amps > 0 ? '+' : '') + n0(s.amps).replace('-', '\u2212');
       cells([r('Hybrid battery', (d.volts ? n0(d.volts) : '–') + sm('V') + s1 + sm('A'), s.temps ? 'Pack ' + n0(C(Math.max(s.temps[1], s.temps[2], s.temps[3]))) + '°' : 'Pack –'), null,
         r('Fuel' + (s.fuel == null ? '' : ' ' + n0(Math.min(100, s.fuel / TANK * 100)) + '%'), (s.fuel == null ? '–' : n1(s.fuel)) + sm('L'), reach(s.fuel)), r('Coolant', n0(C(s.coolant)) + sm('°' + cfg.temp), s.coolant == null ? 'Reading' : s.coolant > 104 ? '<span class="bad">Too hot</span>' : s.coolant < 60 ? 'Warming up' : 'Normal'),
-        r('This trip', D(T.km).toFixed(1) + sm(U()), T.km < FAIR && !Link.demo ? hm(T.t) + ' driving' : (small ? '' : hm(T.t) + ', ') + eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')), r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh'), '<span class="up">' + n0(T.out) + ' Wh</span> used')]); split(d);
+        r('This trip', D(T.km).toFixed(1) + sm(U()), T.km < FAIR && !Link.demo ? hm(T.t) : eco(kmpl(T)) + (mi() ? ' mpg' : ' km/L')), r('From braking', '<span class="dn">' + n0(T.back) + '</span>' + sm('Wh'), '<span class="up">' + n0(T.out) + ' Wh</span> used')]); split(d);
       }
       if (Date.now() - ribAt > 1500 || !T.rib || T.rib.length < 2 && !T.pd) { ribAt = Date.now(); ribbon($('rib'), (T.rib || []).concat(T.pd ? T.pd.rib : []), 600); }
       $('tBat').children[0].textContent = s.soc == null ? '' : Math.round(s.soc) + '%'; $('tBat').children[1].textContent = '';
