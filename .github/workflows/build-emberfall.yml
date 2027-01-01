@@ -1,0 +1,52 @@
+name: Build Emberfall
+on:
+  push:
+    branches: [emberfall]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Make the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Build (unsigned, Sideloadly signs it)
+        run: |
+          cd ios
+          xcodebuild -project Emberfall.xcodeproj -target Emberfall -configuration Release -sdk iphoneos SYMROOT="$PWD/build" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || true
+          grep -q "BUILD SUCCEEDED" build.log || { grep -B2 -A6 "error:" build.log | head -150; tail -20 build.log; exit 1; }
+          test -f build/Release-iphoneos/Emberfall.app/www/index.html
+          mkdir Payload && cp -R build/Release-iphoneos/Emberfall.app Payload/ && zip -qry Emberfall.ipa Payload && ls -la Emberfall.ipa
+      - name: Open it on a simulated iPhone
+        continue-on-error: true
+        run: |
+          cd ios && mkdir -p shots
+          xcodebuild -project Emberfall.xcodeproj -target Emberfall -configuration Debug -sdk iphonesimulator SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -A6 "error:" sim.log; exit 1; }
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) for x in d[k] if 'iOS' in k and x['name'].startswith('iPhone')][-1])")
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Debug-iphonesimulator/Emberfall.app
+          xcrun simctl launch "$id" com.edex11.emberfall --demo
+          sleep 20; xcrun simctl io "$id" screenshot shots/start.png
+          sleep 75; xcrun simctl io "$id" screenshot shots/play.png
+          xcrun simctl spawn "$id" launchctl list | grep com.edex11.emberfall
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Emberfall
+          path: |
+            ios/Emberfall.ipa
+            ios/shots
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete emberfall-iphone --yes --cleanup-tag || true
+          gh release create emberfall-iphone ios/Emberfall.ipa $(ls ios/shots/*.png 2>/dev/null) --target "$GITHUB_SHA" --latest=false --title "Emberfall Village for iPhone" --notes "Install Emberfall.ipa with Sideloadly. Needs iOS 15 or later."
