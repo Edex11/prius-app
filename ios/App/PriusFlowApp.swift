@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 import WebKit
 
@@ -32,10 +33,46 @@ private final class Ears: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// The small sounds, the spoken warnings and the vibration. Music from other apps keeps playing, and the silent switch is respected.
+private final class Voice {
+    private let line = DispatchQueue(label: "sound", qos: .userInteractive)
+    private var players: [String: AVAudioPlayer] = [:]
+    private let speaker = AVSpeechSynthesizer()
+    private let light = UIImpactFeedbackGenerator(style: .light), strong = UINotificationFeedbackGenerator()
+
+    init() { line.async { try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers]) } }
+    func load(_ name: String, _ base64: String) {
+        line.async {
+            guard self.players[name] == nil, let d = Data(base64Encoded: base64), let p = try? AVAudioPlayer(data: d) else { return }
+            p.prepareToPlay()
+            self.players[name] = p
+        }
+    }
+    func play(_ name: String, _ volume: Float) {
+        line.async {
+            guard let p = self.players[name] else { return }
+            p.volume = max(0, min(1, volume))
+            if p.isPlaying { p.stop() }
+            p.currentTime = 0
+            p.play()
+        }
+    }
+    func say(_ text: String, _ volume: Float) {
+        let u = AVSpeechUtterance(string: text)
+        u.voice = AVSpeechSynthesisVoice(language: "en-US")
+        u.volume = max(0, min(1, volume))
+        speaker.speak(u)
+    }
+    func buzz(_ kind: String) {
+        if kind == "alert" { strong.notificationOccurred(.warning) } else { light.impactOccurred(); light.prepare() }
+    }
+}
+
 /// Shows Prius Flow full screen from the files inside the app. Works with no internet.
 final class FlowController: UIViewController, WKNavigationDelegate {
     private var web: WKWebView!
     private let adapter = Adapter()
+    private let voice = Voice()
 
     override func loadView() {
         let cfg = WKWebViewConfiguration(), info = UIDevice.current
@@ -43,7 +80,7 @@ final class FlowController: UIViewController, WKNavigationDelegate {
         // the page talks to window.PF, the same way it does in the Android app
         let shim = """
         (function(){var s=function(op,v){window.webkit.messageHandlers.pf.postMessage({op:op,v:v==null?null:v})};
-        window.PF={ios:true,on:true,about:function(){return \(FlowController.quote(about))},bluetoothOn:function(){return PF.on},look:function(v){s('look',!!v)},open:function(v){s('open',v)},write:function(v){s('write',v)},close:function(){s('close')},awake:function(v){s('awake',!!v)},bluetooth:function(){s('settings')}}})();
+        window.PF={ios:true,on:true,about:function(){return \(FlowController.quote(about))},bluetoothOn:function(){return PF.on},look:function(v){s('look',!!v)},open:function(v){s('open',v)},write:function(v){s('write',v)},close:function(){s('close')},awake:function(v){s('awake',!!v)},load:function(n,d){s('load',{n:n,d:d})},play:function(n,v){s('play',{n:n,v:v})},say:function(t,v){s('say',{t:t,v:v})},buzz:function(k){s('buzz',k)},bluetooth:function(){s('settings')}}})();
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #if DEBUG
@@ -93,6 +130,10 @@ final class FlowController: UIViewController, WKNavigationDelegate {
         case "write": if let s = v as? String { adapter.write(s) }
         case "close": adapter.close()
         case "awake": UIApplication.shared.isIdleTimerDisabled = v as? Bool ?? false
+        case "load": if let o = v as? [String: Any], let n = o["n"] as? String, let d = o["d"] as? String { voice.load(n, d) }
+        case "play": if let o = v as? [String: Any], let n = o["n"] as? String { voice.play(n, (o["v"] as? NSNumber)?.floatValue ?? 1) }
+        case "say": if let o = v as? [String: Any], let t = o["t"] as? String { voice.say(t, (o["v"] as? NSNumber)?.floatValue ?? 1) }
+        case "buzz": voice.buzz(v as? String ?? "tap")
         case "settings": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         default: break
         }
