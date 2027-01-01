@@ -251,7 +251,7 @@
     if (k === 'pick') pick();
     if (k === 'state') { linkShow(); show(); kick(); }
   };
-  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) { if (Link.state === 'live') awake(true); lastT = lastT ? Date.now() : 0; kick(); } });
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) { View.again(); setTimeout(View.again, 700); if (Link.state === 'live') awake(true); lastT = lastT ? Date.now() : 0; kick(); } });
 
   /* ---------- size ---------- */
   var port = false, small = false, REM = 16, cap = 2, seen = -1, lv = 2, GAP = [85, 44, 28, 0], fps = 0, TOPL = window.PF && !PF.ios ? 2 : 3;
