@@ -20,7 +20,7 @@
 
   /* ---------- what the readings mean ---------- */
   var MODE = {
-    ready: ['Ready', 'Engine off', [.62, .72, .76], '#9fb4bc'], ev: ['Electric', 'Engine off', [.2, .92, .58], '#38e694'], regen: ['Recharging', 'Braking fills the battery', [.15, .86, .84], '#2fdcd6'],
+    ready: ['Ready', 'Engine off', [.62, .72, .76], '#9fb4bc'], ev: ['EV', 'Engine off', [.2, .92, .58], '#38e694'], regen: ['Recharging', 'Braking fills the battery', [.15, .86, .84], '#2fdcd6'],
     both: ['Hybrid', 'Engine and battery together', [.36, .66, 1], '#5cadff'], engine: ['Engine', 'Engine drives the car', [1, .55, .22], '#ff9c45'], charge: ['Charging', 'Engine fills the battery', [1, .8, .22], '#ffd047'], off: ['', '', [.5, .62, .68], '#8fa5ae']
   };
   function read() {
@@ -45,7 +45,7 @@
   function endTrip() { parked(T); if (T.km >= .2 && !Link.demo) { T.rib = squeeze(T.rib); cfg.trips.unshift(T); cfg.trips.length = Math.min(60, cfg.trips.length); } cfg.cur = null; save(); fresh(); }
   fresh(); if (cfg.cur) { if (Date.now() - cfg.cur.seen < 180000) T = cfg.cur; else { T = cfg.cur; endTrip(); } }
   // what powered the car, as short runs: [mode letter, seconds]
-  var LET = { ready: 'r', ev: 'e', regen: 'b', both: 'h', engine: 'g', charge: 'c' }, COL = { r: '#4a5a62', e: '#38e694', b: '#2fdcd6', h: '#5cadff', g: '#ff9c45', c: '#ffd047' }, NAME = { e: 'Electric', b: 'Braking', h: 'Hybrid', g: 'Engine', c: 'Charging' };
+  var LET = { ready: 'r', ev: 'e', regen: 'b', both: 'h', engine: 'g', charge: 'c' }, COL = { r: '#4a5a62', e: '#38e694', b: '#2fdcd6', h: '#5cadff', g: '#ff9c45', c: '#ffd047' }, NAME = { e: 'EV', b: 'Braking', h: 'Hybrid', g: 'Engine', c: 'Charging' };
   function squeeze(a) { var tot = 0, o = []; a.forEach(function (x) { tot += x[1]; }); var min = tot / 120; a.forEach(function (x) { var l = o[o.length - 1]; if (l && (l[0] === x[0] || x[1] < min)) l[1] += x[1]; else o.push([x[0], x[1]]); }); return o.map(function (x) { return [x[0], Math.round(x[1])]; }); }
   function ribbon(cv, a, secs) {
     var q = Math.min(devicePixelRatio || 1, 2), W = Math.round(cv.clientWidth * q), H = Math.round(cv.clientHeight * q), g = cv.getContext('2d'), tot = 0, x = W; if (!W) return; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H; g.clearRect(0, 0, W, H); g.fillStyle = lit ? 'rgba(10,30,35,.14)' : 'rgba(255,255,255,.1)'; g.fillRect(0, 0, W, H);
@@ -118,6 +118,7 @@
   function show() {
     look(); var s = S(), d = read(), m = MODE[d.mode], live = Link.state === 'live', mc = lit ? LC[m[3]] : m[3]; $('app').classList.toggle('idle', Link.state === 'off' && !live);  $('app').classList.toggle('wait', Link.state === 'wait'); if (tintNow !== mc) doc.documentElement.style.setProperty('--c', tintNow = mc);
     graph(d, live); shift(d.on ? s.gear : null); View.set('rev', s.gear === 'R');
+    $('mode').classList.toggle('ev', d.mode === 'ev' && !part);
     var end = !$('fin').hidden; View.tint(end ? endTint : m[2]); View.set('on', d.on || end); View.set('b', d.b); View.set('e', d.e ? 1 : 0); View.set('w', d.w); View.set('soc', s.soc || 0); View.set('v', d.on ? d.v : 0); View.set('kw', d.kw || 0); View.set('rpm', s.rpm || 0); View.set('fan', d.on ? s.fan || 0 : 0); View.set('brake', d.on && d.v < lastV - .4 && !d.e); if (d.on) lastV = d.v;
     var low = lowTire(), i = low.indexOf(true); $('tyre').hidden = i < 0; $('app').classList.toggle('lowt', i >= 0); if (i >= 0) txt($('tyre'), WH[i] + ' tire ' + Pt(tp()[i]) + ' ' + cfg.tire);
     if (page === 'flow') {
